@@ -38,7 +38,18 @@
   # ZFS support kept so the old CachyOS pool (zpcachyos) can be imported
   # MANUALLY for data copy. Nothing is auto-imported.
   boot.supportedFilesystems = [ "ext4" "btrfs" "xfs" "ntfs" "vfat" "zfs" ];
-  boot.initrd.kernelModules = [ "amdgpu" ];
+  # ---- Kernel: latest, as chosen by the installer ----
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  # ---- X11 + keyboard layout + printing (as in installer-generated config) ----
+  # Plasma session itself stays Wayland; X11 is kept for XWayland compatibility.
+  services.xserver.enable = true;
+  services.xserver.xkb = {
+    layout = "us,ru";
+    options = "grp:caps_toggle";
+    variant = "";
+  };
+  services.printing.enable = true;
 
   # ---- Host, locale, time ----
   networking.hostName = "AdvokatThinkPad"; # flake-цель при этом .#thinkpad
@@ -256,7 +267,7 @@
   home-manager.users.advokat_babayki = { pkgs, ... }: {
     home.username = "advokat_babayki";
     home.homeDirectory = "/home/advokat_babayki";
-    home.stateVersion = "25.05";
+    home.stateVersion = "26.05";
 
     programs.git = {
       enable = true;
@@ -643,5 +654,5 @@
     '';
   };
 
-  system.stateVersion = "25.05";
+  system.stateVersion = "26.05"; # matches the installed 26.05 system, do not change
 }

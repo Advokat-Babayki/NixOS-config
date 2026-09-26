@@ -8,9 +8,9 @@ alacritty, niri) и git-настройками.
 Состав репозитория:
 
 ```text
-flake.nix                  # точка входа: nixpkgs 25.05 + home-manager
+flake.nix                  # точка входа: nixpkgs 26.05 + home-manager
 configuration.nix          # ВСЯ конфигурация (монолит)
-hardware-configuration.nix # ШАБЛОН — заменить реальным файлом с NixOS (шаг 3)
+hardware-configuration.nix # РЕАЛЬНЫЙ файл от установщика NixOS (btrfs + LUKS)
 audit/                     # слепки аудита CachyOS: пакеты, службы
 README.md                  # эта инструкция
 ```
@@ -52,17 +52,22 @@ git clone https://github.com/Advokat-Babayki/nixos-thinkpad.git
 cd nixos-thinkpad
 ```
 
-## 3. Замена hardware-configuration.nix реальным файлом
+## 3. Проверка hardware-configuration.nix
 
-Шаблон в репозитории собран по UUID со стороны CachyOS и НЕ соберет
-систему как есть. Скопируй файл, сгенерированный установщиком:
+Файл в репозитории — РЕАЛЬНЫЙ, от установщика NixOS: корень btrfs на
+LUKS (`luks-2043fc2a-...`, сабволюмы `/`, `/home`, `/nix`), EFI sda1,
+swap sda3. Перед первым запуском сверь с системой:
+
+```bash
+diff ./hardware-configuration.nix /etc/nixos/hardware-configuration.nix && echo "железо совпадает"
+```
+
+Если файлы разошлись (переустановка, другая разметка) — скопируй свежий:
 
 ```bash
 cp /etc/nixos/hardware-configuration.nix ./hardware-configuration.nix
 ```
 
-Проверь, что внутри правильные `fileSystems`, `swapDevices` и
-`boot.initrd.luks.devices` (корень sda2, EFI sda1, swap sda3).
 CachyOS-диск (nvme, пул `zpcachyos`) не трогаем — он остается запасным.
 
 ## 4. Проверка и первый запуск
@@ -81,7 +86,8 @@ sudo nixos-rebuild switch --flake .#thinkpad
 
 После успешной сборки перезагрузись и выбери NixOS в загрузчике.
 Ожидается: SDDM → KDE Plasma 6 (Wayland), shell fish, пользователь
-`advokat_babayki`.
+`advokat_babayki`, hostname `AdvokatThinkPad` (flake-цель при этом
+остается `.#thinkpad`).
 
 ## 5. Обновление пакетов и применение изменений
 
