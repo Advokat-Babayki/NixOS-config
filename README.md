@@ -41,15 +41,15 @@ git --version
 
 ```bash
 cd ~
-git clone git@github.com:Advokat-Babayki/nixos-thinkpad.git
-cd nixos-thinkpad
+git clone git@github.com:Advokat-Babayki/NixOS-config.git
+cd NixOS-config
 ```
 
 Если SSH-ключ еще не настроен на новой системе, через HTTPS:
 
 ```bash
-git clone https://github.com/Advokat-Babayki/nixos-thinkpad.git
-cd nixos-thinkpad
+git clone https://github.com/Advokat-Babayki/NixOS-config.git
+cd NixOS-config
 ```
 
 ## 3. Проверка hardware-configuration.nix
