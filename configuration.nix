@@ -135,7 +135,7 @@
   fonts.packages = with pkgs; [
     noto-fonts
     noto-fonts-cjk-sans
-    noto-fonts-emoji
+    noto-fonts-color-emoji
     nerd-fonts.jetbrains-mono
   ];
 
@@ -166,20 +166,20 @@
     opencode
 
     # desktop KDE / utils
-    ark
-    dolphin
-    kate
-    kcalc
-    kdeconnect
-    konsole
-    kscreen
-    kwalletmanager
-    gwenview
+    kdePackages.ark
+    kdePackages.dolphin
+    kdePackages.kate
+    kdePackages.kcalc
+    kdePackages.kdeconnect-kde
+    kdePackages.konsole
+    kdePackages.kscreen
+    kdePackages.kwalletmanager
+    kdePackages.gwenview
     haruna
     krita
-    spectacle
-    filelight
-    partitionmanager
+    kdePackages.spectacle
+    kdePackages.filelight
+    kdePackages.partitionmanager
     kdePackages.kdialog
     kdePackages.plasma-systemmonitor
     kdePackages.kdeconnect-kde
