@@ -48,7 +48,10 @@
       # --- Окно ---
       window_padding_width = "15";
       background_opacity = "0.85";
-      background_blur = "yes";
+      # В kitty 0.48 background_blur принимает ЦЕЛОЕ число (0 или 1),
+      # а не yes/no и не дробное значение — иначе ошибка парсинга
+      # "invalid literal for int() with base 10".
+      background_blur = "1";
       hide_window_decorations = "no";
 
       # --- Курсор и ввод ---
