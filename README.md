@@ -1,9 +1,21 @@
 # NixOS-config — конфигурация ThinkPad
 
 Документ для ИИ-агентов и для человека, который полезет чинить. Основная ценность —
-раздел [Подводные камни](#подводные-камни): почти все грабли уже собраны.
+раздел [Подводные камни](#5-подводные-камни): почти все грабли уже собраны.
 
-**Статус:** рабочая система, пересобрана из монолита в модули. Собрано, применено, проверено.
+**Статус:** рабочая система. Миграция с CachyOS завершена: оформление Plasma,
+настройки рабочего стола, терминалы и глобальный промпт opencode перенесены;
+личные данные (NAS, Steam, сборки Minecraft) скопированы в домашний каталог.
+Старый диск CachyOS на ZFS больше не нужен для работы — только как источник.
+
+**Начать с этого, если ты агент:**
+
+1. Раздел 3 — граница «декларативно / императивно», без неё легко
+   испортить конфиг
+2. Раздел 5.13 — грабли переноса Plasma, там почти всё непредсказуемое
+3. Раздел 4 — протокол сборки, нарушать нельзя (диск зашифрован)
+4. Раздел 5.1 — flake видит только git-файлы, без `git add` новый модуль
+   не попадёт в сборку
 
 ---
 
@@ -85,6 +97,12 @@ hosts/thinkpad/
   services.nix                ssh, tailscale, docker, avahi, fstrim, ananicy, tuned
 modules/
   desktop/default.nix         Plasma 6, SDDM, bluetooth
+  desktop/kde.nix             оформление Plasma с CachyOS (темы + разовый посев конфигов)
+  desktop/assets/kde/         10 конфигов Plasma, скопированных с CachyOS
+  desktop/assets/aurorae-se7enaero/   тема окон Aurorae Se7enAero (12 файлов)
+  desktop/assets/cachyos-lnf/          look-and-feel "Main" с CachyOS
+  desktop/assets/Se7enAeroStyle/      plasma-тема Aero (запасная, не активна)
+  desktop/assets/Se7enAero/           global theme Aero (запасная, не активна)
   hardware/default.nix        агрегатор → ./amd.nix
   hardware/amd.nix            графика, 32bit, микрокод, firmware
   audio.nix                   PipeWire + WirePlumber
@@ -95,11 +113,41 @@ modules/
   fonts.nix                   Noto, Nerd Fonts
   home/default.nix            пользователь, HM-обвязка
   home/user.nix               точка входа пользователя
+  home/opencode.nix           глобальный промпт opencode (AGENTS.md)
+  home/assets/opencode/       AGENTS.md
   home/{fish,kitty,alacritty,git}.nix   dotfiles
 ```
 
 **Правило:** один файл — одна тема. Новую настройку не вставляй в `default.nix`,
 если ей есть тематический модуль.
+
+### Что декларативно, а что нет — граница проходит здесь
+
+Это главное, что надо понимать про этот репозиторий. Смешивать две модели нельзя.
+
+| Слой | Как | Где | Пример |
+|---|---|---|---|
+| **Система** | декларативно, всегда | `hosts/`, `modules/*.nix` | ядро, диски, пакеты, сервисы |
+| **Темы Plasma** | декларативно, всегда | `modules/desktop/assets/*` | Aurorae, look-and-feel, plasma-тема |
+| **Конфиги Plasma** | **императивно, один раз** | `modules/desktop/assets/kde/` → `~/.config` | `kdeglobals`, `kwinrc`, панели, хоткеи |
+| **dotfiles терминалов** | декларативно, симлинками | `modules/home/*.nix` | fish, kitty, alacritty, git |
+| **Личные данные** | **императивно, в git не входят** | `~/NAS`, `~/.local/share/Steam`, `~/.local/share/PrismLauncher` | игры, сборки, музыка, KeePass, Obsidian |
+| **Секреты** | **императивно, в git не входят** | `~/.ssh`, `~/.config/*/accounts.json` | SSH-ключи, токены Minecraft |
+
+**Почему конфиги Plasma императивные, а остальное декларативное.** Plasma
+постоянно пишет в свои файлы: перетащил панель — `plasmashellrc` изменился,
+сменил тему — `kdeglobals`, переместил окно — `kwinrc`. Настоящая
+декларативность (симлинк в `/nix/store` через `xdg.configFile`) тут ломает
+работоспособность: файл в store read-only, и Plasma падает при записи. Поэтому
+конфиги **копируются один раз** — при первом входе на новой системе, — а дальше
+принадлежат пользователю. `nixos-rebuild` их не трогает. Темы, наоборот,
+декларативны: Plasma их только читает.
+
+**Где лежат данные и почему их нет в git.** `~/NAS` (7.5 ГБ) синхронизируется
+Syncthing'ом; `~/.local/share/Steam` — 137 ГБ библиотека игр;
+`~/.local/share/PrismLauncher` — 25 ГБ, 15 сборок Minecraft. Git для них не
+предназначен и не используется. Агент не должен пробовать их коммитить,
+синхронизировать через nix или переносить в `modules/`.
 
 ---
 
@@ -135,6 +183,38 @@ sudo reboot
 **Никогда не запускай `switch` до успешного `build`.** Диск зашифрован: ошибка в
 initrd = система не грузится.
 
+**Шаг 3 идёт БЕЗ `sudo`, шаг 4 — только с `sudo`.** Это не опечатка:
+
+```bash
+# сборка: обычный пользователь, результат в /nix/store
+nix build '.#nixosConfigurations.thinkpad.config.system.build.toplevel' --no-link
+
+# применение: нужен root, меняется /nix/var/nix/profiles
+sudo nixos-rebuild switch --flake .#thinkpad
+```
+
+**Грабля: `nixos-rebuild switch` без `sudo` падает в самом конце**, после
+успешной сборки:
+
+```
+error: creating symlink "/nix/var/nix/profiles/system-16-link.tmp-…"
+  -> "/nix/store/…-nixos-system-…": Permission denied
+```
+
+Всё собралось, ошибка только в создании профиля. Агент не может ввести пароль
+за пользователя — надо честно сказать «сборка готова, нужен root» и отдать
+команду, а не пытаться обойти через `NIX_REMOTE` или другие трюки.
+
+**Агент не может сам выполнить шаг 4.** `sudo` требует пароль. Обязательно
+передай пользователю готовую команду, а не говори «перезапусти систему».
+
+**Для фоновых заданий используй `setsid`** — иначе процесс умирает вместе с
+терминалом агента (воспроизведено на практике, см. граблю #35):
+
+```bash
+setsid nohup ./migrate.sh > /tmp/migrate.log 2>&1 < /dev/null & disown
+```
+
 ### Откат
 
 ```bash
@@ -158,10 +238,14 @@ nix build … && sudo nixos-rebuild switch --flake .#thinkpad
 
 ### Доступ к старому диску CachyOS (ZFS)
 
-Диск `nvme0n1p2` с пулом `zpcachyos` — старая установка CachyOS, оттуда берутся
-конфиги KDE/Plasma. Модуль в системе есть, автоимпорта нет. Пул **зашифрован**
-и помечен hostid чужой системы, поэтому нужны `-f` и `zfs load-key`.
-Полный разбор граблей — [раздел 5.11](#511-zfs-диск-cachyos-zpcachyos).
+Диск `nvme0n1p2` с пулом `zpcachyos` — старая установка CachyOS. **Миграция с него
+завершена**: конфиги Plasma, темы, dotfiles и данные скопированы. Диск теперь
+нужен только как архив — заглянуть в старую систему, если понадобится что-то
+достать, чего нет в репозитории.
+
+Модуль в системе есть, автоимпорта нет. Пул **зашифрован** и помечен hostid
+чужой системы, поэтому нужны `-f` и `zfs load-key`. Полный разбор граблей —
+[раздел 5.11](#511-zfs-диск-cachyos-zpcachyos).
 
 ```bash
 # Смонтировать (одна строка, порядок шагов менять нельзя)
@@ -179,6 +263,23 @@ sudo zpool export zpcachyos
 поверх твоего домашнего каталога — грабли #26. После монтирования конфиги
 лежат в `/mnt/oldhome/home/advokat_babayki/.config` (135 записей, 1.5 ГБ),
 права root — нужен `sudo` или копирование наружу.
+
+**Что уже перенесено с диска** (чтобы не искать второй раз):
+
+| Что | Куда | Объём |
+|---|---|---|
+| Конфиги Plasma (10 файлов) | `modules/desktop/assets/kde/` | 40 КБ |
+| Aurorae Se7enAero | `modules/desktop/assets/aurorae-se7enaero/` | 352 КБ |
+| Global theme Main | `modules/desktop/assets/cachyos-lnf/` | 43 КБ |
+| Плазменная тема + global theme (запасные) | `modules/desktop/assets/` | 6,9 МБ |
+| `AGENTS.md` (промпт opencode) | `modules/home/assets/opencode/` | 3,2 КБ |
+| `~/NAS` | `~/NAS/` | 7,5 ГБ |
+| Steam-библиотека | `~/.local/share/Steam/steamapps/` | 137 ГБ |
+| Сборки Minecraft (15 шт.) | `~/.local/share/PrismLauncher/` | 25 ГБ |
+
+**Что НЕ перенесено и переносить уже не нужно:** `.cache` (14 ГБ), `shadercache`
+(8 ГБ — шейдеры под Vega протухнут), `.arduino15` (5,2 ГБ), `.var` (2,8 ГБ),
+`.npm` (439 МБ), 13 дублей Proton (Steam поставит свои).
 
 ---
 
@@ -286,7 +387,7 @@ fish, but programs.fish.enable is not true»*. Симптом: ошибка ещ
 plugins = [ { name = "fzf.fish"; src = pkgs.fishPlugins.fzf-fish; } ];
 ```
 
-### 5.6 Home Manager владеет dotfiles
+### 5.6 Home Manager владеет dotfiles — но НЕ конфигами Plasma
 
 `~/.config/fish/`, `~/.config/kitty/`, `~/.config/alacritty/`, `~/.config/git/`
 — **симлинки в `/nix/store`**. Файлы read-only. Прямая правка молча
@@ -294,6 +395,14 @@ plugins = [ { name = "fzf.fish"; src = pkgs.fishPlugins.fzf-fish; } ];
 
 **Правь `modules/home/*.nix`.** При конфликте HM оставит твой файл с суффиксом
 `.hm-backup` (настроено в `modules/home/default.nix`).
+
+**⚠ Исключение: `~/.config/kdeglobals`, `kwinrc`, `plasmashellrc`,
+`plasma-org.kde.plasma.desktop-appletsrc`, `kglobalshortcutsrc` и остальные
+конфиги Plasma — НЕ симлинки, а обычные записываемые файлы.** Они копируются
+один раз при первом входе, и дальше принадлежат пользователю. Plasma обязана
+в них писать, симлинк в store её бы сломал. Правь `modules/desktop/assets/kde/`
+и пересобирай — **но** `nixos-rebuild` существующие файлы не перезапишет,
+сработает только для ещё не существующих. Полная таблица слоёв — в разделе 3.
 
 ### 5.7 kitty: значения типизированы
 
@@ -381,8 +490,8 @@ cat /nix/store/*-initrd-nixos.conf     # ← какие модули грузя�
 ### 5.11 ZFS: диск CachyOS `zpcachyos`
 
 Старый системный диск CachyOS на `nvme0n1p2` (949 ГБ, метка `zpcachyos`,
-feature version `5000` = OpenZFS 2.2). Нужен, чтобы читать конфиги KDE/Plasma
-старой установки. Модуль ZFS в систему встроен, но пул **никогда не импортируется
+feature version `5000` = OpenZFS 2.2). Миграция с него завершена, диск остался
+как архив. Модуль ZFS в систему встроен, но пул **никогда не импортируется
 автоматически** — только вручную и только read-only.
 
 ### Рабочие команды (проверены на этой машине)
@@ -677,12 +786,29 @@ sudo cp -a /mnt/oldhome/home/advokat_babayki/.config ~/oldcachyos/
 | Раскладка мониторов | `~/.config/kwinoutputconfig.json` | 2 138 б |
 | Данные Plasma (тема, look-and-feel) | `~/.local/share/plasma/` | 3.9 МБ |
 
-⚠ **При переезде на NixOS эти настройки частично потеряны.** Сравнение старого
-CachyOS с текущей системой: `kwinrc` 3 335 б против 278 б (5 рабочих столов
-против одного, потеряны ночная подсветка и привязки к плагинам),
-`appletsrc` 16 397 б против 4 628 б (раскладка панелей), `plasmarc` отсутствует.
-Plasma поднимается через `services.desktopManager.plasma6.enable` чистой, без
-переноса настроек. Если нужно вернуть — сравнивать файлы и переносить осознанно.
+✅ **Настройки перенесены.** Это была первая задача миграции, выполнена:
+10 конфигов Plasma скопированы в `modules/desktop/assets/kde/` и сеются
+в `~/.config` при первом входе (см. 5.13). Темы перенесены в
+`modules/desktop/assets/` и ставятся декларативно.
+
+Что изменилось против CachyOS и почему:
+
+| Что | CachyOS | NixOS | Причина |
+|---|---|---|---|
+| Рабочих столов | 5 | **3** | в `kwinrc` на CachyOS было `Number=3`; 5 столов — из старого монолита, не из реального конфига |
+| Иконка «Пуск» | `org.cachyos.hello` | `org.kde.plasma.desktop` | иконки CachyOS в nixpkgs нет |
+| Разрешение | 1536×864 (масштаб 125 %) | 1920×1080 (масштаб 1) | `Xwayland Scale` сброшен Plasma в 1; длины панелей в конфиге надо поправить под новое разрешение |
+| Кисти мыши | по ID устройств в `kcminputrc` | как есть | ID устройств у ноутбука те же |
+
+Проверка, что перенос удался:
+```bash
+grep -B4 lastScreen ~/.config/plasma-org.kde.plasma.desktop-appletsrc  # должно быть 0, не -1
+grep theme ~/.config/kwinrc | grep aurorae                            # Se7enAero
+wc -l ~/.config/kglobalshortcutsrc                                    # ~290 строк хоткеев
+```
+
+Если нужно вернуть исходные настройки CachyOS: удалить `~/.config/kde*`,
+`~/.config/plasma-*` и сделать `nixos-rebuild switch` — конфиги посеются заново.
 
 ---
 
@@ -755,6 +881,151 @@ command -v throne                     # путь из systemPackages
 
 ---
 
+### 5.13 Plasma: перенос конфигов с CachyOS (самая дорогая секция)
+
+Настройки Plasma переносились со старой системы. Все грабли ниже были
+воспроизведены на практике, а не взяты из документации.
+
+**#28. ⚠️ ГЛАВНАЯ ГРАБЛЯ: `lastScreen` в `plasma-org.kde.plasma.desktop-appletsrc`
+определяет, на каком экране живёт панель. Убрал — панели исчезли.**
+
+```ini
+[Containments][118]        # панель «Пуск»
+formfactor=2               # 2 = Bottom
+immutability=1
+lastScreen=0               # ← ЭТА СТРОКА ДЕРЖИТ ПАНЕЛЬ НА ЭКРАНЕ
+location=4
+plugin=org.kde.panel
+```
+
+При загрузке Plasma проставляет `lastScreen=-1` — «нет экрана». Панель
+существует в конфиге, все виджеты на месте, но **ничего не рисуется**. Никакой
+ошибки в логах, `systemctl list-units` чист. Выглядит как «конфиг сломан»,
+хотя он валиден.
+
+```bash
+# Проверка: -1 означает «панель не на экране»
+grep -B4 lastScreen ~/.config/plasma-org.kde.plasma.desktop-appletsrc
+```
+
+Воспринимать `lastScreen` как «мусор» нельзя — это не позиция иконки, а
+привязка к монитору. Аналогично `ItemGeometries-*` в контейнере рабочего
+стола: там действительно геометрия, но `lastScreen` в контейнерах панелей и
+рабочего стола — обязателен.
+
+**#29. `cp -r ${./assets/Тема} dest/` в derivation даёт `dest/<хеш>-Тема`,
+а не `dest/Тема`.** Тема молча не устанавливается, Plasma её не находит, и
+симптом выглядит как «настройки не применились».
+
+Причина: внутри сборки путь флака превращается в store-путь, последний
+компонент которого — `<хеш>-Тема`. Правильно копировать **содержимое**:
+
+```nix
+# ✗ неверно
+cp -r ${./assets/Se7enAeroStyle} "$out/share/plasma/desktoptheme/"
+# → desktoptheme/8whc5vbfg3flx48cyn35n04mvnqam4hx-Se7enAeroStyle/
+
+# ✓ верно
+cp -r ${./assets/Se7enAeroStyle}/. "$out/share/plasma/desktoptheme/Se7enAeroStyle/"
+```
+
+Проверка после сборки:
+```bash
+find /nix/store/*-Se7enAeroStyle/share -maxdepth 4 -mindepth 4
+```
+Имя последнего компонента должно быть ровно `Se7enAeroStyle`, без хеша.
+
+**#30. `xdg.configFile` для Plasma ломает её работу.** Симлинк в
+`/nix/store` read-only, а Plasma пишет в эти файлы постоянно. Нужен
+`home.activation` с копированием — см. границу слоёв в разделе 3.
+
+**#31. Версию Aurorae-темы Se7enAero нельзя брать из GitHub.** В репозитории
+автора лежит **другая сборка**: `decoration.svgz` 3 584 байта вместо
+`decoration.svg` 217 657 байт. Разница в 60 раз, симптом — рамки окон
+полностью прозрачные вместо полупрозрачных. Версии в `metadata.desktop`
+одинаковые (0.3), так что по версии не отличить. В kde-look за темой
+стоит антибот, автоматическая загрузка оттуда тоже ненадёжна. Решение —
+`modules/desktop/assets/aurorae-se7enaero/`, ровно те файлы, что стояли
+на CachyOS.
+
+Проверка подмены темы:
+```bash
+ls -la /nix/store/*-Se7enAero*/share/aurorae/themes/Se7enAero/decoration.*
+# ожидается decoration.svg на 217 657 байт
+```
+
+**#32. Числовой ID контейнера рабочего стола Plasma назначает САМА и он
+меняется между сборками.** Контейнер был `117` на CachyOS, Plasma создала
+`136`. Конфиг с чужим ID **молча игнорируется**: панели приехали, обои — нет.
+
+```bash
+grep -E '^\[Containments\]\[[0-9]+\]$|^\[ScreenMapping\]' \
+  ~/.config/plasma-org.kde.plasma.desktop-appletsrc
+```
+
+**Вывод:** секцию `[Wallpaper]` в applet-конфиге нельзя считать надёжным
+местом для обоев. Обойти можно только скриптом через D-Bus, который ищет
+контейнер сам (`desktops()[0]`), либо вовсе не управлять обоями из Nix —
+владелец сознательно оставил их интерфейсу (решение зафиксировано в
+`modules/desktop/kde.nix`).
+
+**#33. Глифы Nerd Font могут молча вырезаться из Nix-файла.** В
+`modules/home/fish.nix` строки `set -l folder_icon ""` выглядели как
+правильные, но иконки были пустыми:
+
+```
+было:  set -l folder_icon ""          # ни одного байта глифа
+стало: set -l folder_icon "\uf115 "   # nf-fa-folder
+```
+
+Промпт работал, просто без иконок. Кодпоинты CachyOS-конфига:
+`U+F115` папка, `U+F02A2` git, `U+F0627` лямбда, `U+F0159` ошибка.
+
+Проверка после правки:
+```bash
+grep -n "_icon" modules/home/fish.nix | cat -A     # глиф виден как M-oM-^DM-^U
+```
+
+**#34. `rsync -a src/ dest` при уже существующем `dest` создаёт вложенность.**
+`rsync -a SRC/NAS ~/NAS` кладёт данные в `~/NAS/NAS`, а не в `~/NAS`. Итог:
+папки `~/NAS/NAS/Music`, `~/Steam/.../common/common`, `~/Проекты/Проекты`.
+Ни rsync, ни cp об этом не предупреждают, ошибок ноль.
+
+```bash
+# Проверка вложенности — пусто значит чисто
+cd ~ && for p in NAS "Поиск Работы" "Проекты" go DeltaDesign; do
+    [ -d "$p/$(basename "$p")" ] && echo "ВЛОЖЕНА: $p"
+done
+```
+
+**Правильный вызов для переноса данных** (обход 34-го и 11-го граблей):
+
+```bash
+rsync -a --partial --info=progress2 "$SRC/dir/" "$DST/dir/"   # слэш в конце обязателен
+```
+
+`--partial` даёт докачку без перезаписи, `--info=progress2` — живой прогресс.
+**Фоновый процесс надо отвязывать от сессии**, иначе он умирает вместе с
+терминалом:
+
+```bash
+setsid nohup ./script.sh > /tmp/out.log 2>&1 < /dev/null & disown
+```
+
+Проверка, что он жив: `ps -eo args | grep -c "[r]sync -a"`. Считать через
+`pgrep -f` нельзя — он совпадает сам с собой.
+
+**#35. `rsync -a` не сохраняет жёсткие ссылки (`-H`), и Steam-библиотека
+раздувается.** На CachyOS `steamapps/common` занимал 74 ГБ (du считает
+жёсткие ссылки один раз), после переноса — 137 ГБ. Игры работают, место
+есть; при желании освободить:
+
+```bash
+find ~/.local/share/Steam -type f -links +1 -exec unlink {} +
+```
+
+---
+
 ## 6. Проверка имён пакетов
 
 Не угадывай имена — проверяй. `NIX_PATH` указывает на 26.05, работает оффлайн:
@@ -796,6 +1067,12 @@ in { has_kate = ok "kate"; }'
 | `boot.zfs.forceImportRoot = false` | дефолт `true` импортировал бы старый пул при каждой загрузке; с 26.11 дефолтом станет `false` |
 | `altroot=/mnt/oldhome` при каждом `zpool import` | свойство непостоянное, живёт только до перезагрузки. Без него датасет `home` монтируется в `/home` и перекрывает домашний каталог |
 | `stateVersion = "26.05"` | менять только при осознанной миграции формата |
+| **Конфиги Plasma — императивные, темы — декларативные** | Plasma пишет в свои файлы постоянно; симлинк в store её ломает. Подробно — граница слоёв в разделе 3, грабли #30 и #32 |
+| **Обои и иконка «Пуск» не управляются из Nix** | сознательное решение владельца: удобнее через System Settings. Плюс ID контейнера рабочего стола Plasma назначает сама |
+| **Aurorae Se7enAero лежит в `assets/`, а не качается `fetchurl`** | в GitHub автора лежит другая сборка (3.5 КБ вместо 217 КБ), в kde-look антибот. Проверено — грабля #31 |
+| **Steam-библиотека и сборки Minecraft в git не входят** | 137 ГБ и 25 ГБ данных. Nix для них не предназначен, NAS синхронизируется Syncthing'ом |
+| **Syncthing начинается с чистого листа** | на старой системе было 4 конфига с разными Device ID и несовпадающими ID папок; чистая инициализация надёжнее переноса |
+| **SSH-ключи и токены не в конфиге** | императивно, в `~/.ssh` и `~/.local/share/PrismLauncher/accounts.json` |
 
 ---
 
@@ -804,6 +1081,22 @@ in { has_kate = ok "kate"; }'
 В репозитории нет и не должно быть: SSH-ключей, GPG, баз KeePass, токенов, паролей,
 cookies, истории shell. Всё живёт только в `~/.ssh` и `~/.config`.
 
+**Где лежат секреты после миграции:**
+
+| Что | Путь | Права |
+|---|---|---|
+| SSH-ключ | `~/.ssh/id_ed25519` | `600` |
+| KeePass + резервные ключи | `~/NAS/KeePass/` (синхронизируется Syncthing) | `700` на папку |
+| Aegis-бэкапы 2FA | `~/NAS/KeePass/Aegis/` | `600` |
+| Токены Minecraft | `~/.local/share/PrismLauncher/accounts.json` | `600` |
+
+**Все четыре лежат вне репозитория** — либо в `~/NAS` (вне git), либо в
+`~/.ssh` и `~/.local/share`. Проверять перед коммитом:
+
+```bash
+git status --short | grep -iE 'ssh|accounts|keepass|\.kdbx|aegis' && echo "СТОП"
+```
+
 **Исключение:** в `modules/home/git.nix` зашиты `userName = "Advokat-Babayki"` и
 `userEmail = "hdp58804@gmail.com"` — это публичные данные в истории git, оставлены
 намеренно для коммитов конфигурации. Пароль пользователя НЕ в конфиге:
@@ -811,6 +1104,13 @@ cookies, истории shell. Всё живёт только в `~/.ssh` и `~/
 
 Функция `proxy.fish` из старого конфига **не перенесена** — ссылалась на путь к
 базе KeePass.
+
+**Про `modules/desktop/assets/` (~7 МБ тем):** это сторонние темы Se7enAero,
+Se7enAeroStyle и Aurorae — лицензия GPL-2.0+, автор LinLinXZA, они в репозитории
+по необходимости (собираются в `runCommand`, чтобы Plasma их нашла). Персональных
+данных среди них нет. Лишние 4,7 МБ `Se7enAeroStyle` и 2,2 МБ `Se7enAero` не
+активны — на CachyOS применялась Breeze; их можно удалить, если владелец не
+собирается переключаться на Aero-темы.
 
 ---
 
@@ -846,20 +1146,62 @@ zpool list                                  # пуст — это правиль
 ⚠ `systemctl is-active pipewire` в **системном** scope покажет `inactive` — это
 нормально. PipeWire в NixOS живёт как **пользовательский** сервис.
 
+### Проверка Plasma после миграции
+
+```bash
+# Панели видимы (lastScreen=0, не -1) — главная проверка
+grep -B4 lastScreen ~/.config/plasma-org.kde.plasma.desktop-appletsrc
+grep -c '^\[Containments\]' ~/.config/plasma-org.kde.plasma.desktop-appletsrc   # 3: рабочий стол + 2 панели
+
+# Тема окон Aurorae на месте
+grep -A3 'org.kde.kdecoration2' ~/.config/kwinrc
+ls ~/.local/share/aurorae/themes/Se7enAero/decoration.svg                          # 217 657 байт
+
+# Global theme установилась под правильным именем (без хеша!)
+ls -d ~/.local/share/plasma/look-and-feel/Main                                    # да
+ls ~/.local/share/plasma/look-and-feel/ | grep -E '^[0-9a-f]{32}-' && echo "БАГ: каталог с хешем" || echo "ок"
+
+# Хоткеи и обои
+wc -l ~/.config/kglobalshortcutsrc                        # ~290
+grep Image ~/.config/plasma-org.kde.plasma.desktop-appletsrc
+```
+
+### Проверка переноса данных
+
+```bash
+du -sh ~/NAS ~/.local/share/Steam ~/.local/share/PrismLauncher 2>/dev/null
+ls ~/.local/share/PrismLauncher/instances | wc -l             # 15 сборок
+# вложенность (грабля #35) — должно быть пусто
+cd ~ && for p in NAS "Поиск Работы" "Проекты" go DeltaDesign \
+  .local/share/Steam/steamapps/common; do
+    [ -d "$p/$(basename "$p")" ] && echo "ВЛОЖЕНА: $p"
+done
+```
+
 ---
 
 ## 10. Чего конфиг НЕ делает намеренно
 
 - Не автоимпортирует zfs-пул `zpcachyos` при загрузке — монтируется вручную
   одной строкой (см. раздел 4 и 5.11), только read-only, ключ вводится вручную
-- Не переносит настройки KDE/Plasma со старого CachyOS — Plasma поднята чистой.
-  Старые конфиги лежат на диске `zpcachyos` и читаются оттуда; часть настроек
-  (5 рабочих столов, ночная подсветка, раскладка панелей) при переезде потеряна —
-  сравнение в разделе 5.11, грабли #27
+- Не управляет обоями, иконкой «Пуск» и закреплёнными приложениями Plasma.
+  Это сознательное решение владельца: эти вещи удобнее менять через System
+  Settings, чем через конфиг. Обои и ID контейнера рабочего стола Plasma
+  назначает сама (грабля #32), поэтому декларативное управление ими
+  ненадёжно. Иконка «Пуск» и закреплённые приложения в Nix не описаны
+- Не накладывает конфиги Plasma при каждом `rebuild`. Они сеются **один раз**,
+  при первом входе; дальше принадлежат пользователю (граница слоёв — раздел 3,
+  грабля #30)
+- **Не хранит в репозитории личные данные**: `~/NAS`, Steam-библиотека,
+  сборки Minecraft, KeePass, SSH-ключи, токены. Git для них не используется;
+  NAS синхронизируется Syncthing'ом. Пакеты приложений при этом в конфиге
+  есть — объявлены, но данные остаются в `~/`
 - Не настраивает Niri (конфиг был в монолите, отказ от него осознанный)
 - Не настраивает сканирование: пакета `printscan` нет в 26.05 (есть `cups` + `hplip`)
 - Не включает `syncthing` как **системный** сервис — он пользовательский
-  (`systemctl --user enable --now syncthing`)
+  (`systemctl --user enable --now syncthing`). Конфиг Syncthing намеренно
+  удалён: на старой системе их было четыре с разными Device ID, и чистый
+  старт надёжнее переноса. Инициализируется заново, как новое устройство
 - Не задаёт пароль пользователя — ставится через `passwd`
 - Не включает `services.xserver` — конфликтовал бы с Plasma 6 Wayland
 - Не включает `services.resolved` — DNS раздаёт NetworkManager. Это ломает
@@ -867,3 +1209,6 @@ zpool list                                  # пуст — это правиль
   TUN-режим не влияет
 - Не переносит Throne на `nixpkgs-unstable` (1.2.4) — модуль стабильной
   ветки несовместим с переименованием `Core` → `ThroneCore` (5.12)
+- Не переносит Minecraft в конфиг. Пакет `prismlauncher` объявлен, сборки
+  (25 ГБ, 15 штук) лежат в `~/.local/share/PrismLauncher` и обновляются
+  пользователем через сам лаунчер
