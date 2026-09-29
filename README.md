@@ -158,18 +158,26 @@ nix build … && sudo nixos-rebuild switch --flake .#thinkpad
 ### Доступ к старому диску CachyOS (ZFS)
 
 Диск `nvme0n1p2` с пулом `zpcachyos` — старая установка CachyOS, оттуда берутся
-конфиги KDE/Plasma. Модуль в системе есть, автоимпорта нет. Полный разбор
-граблей — [раздел 5.11](#511-zfs-диск-cachyos-zpcachyos).
+конфиги KDE/Plasma. Модуль в системе есть, автоимпорта нет. Пул **зашифрован**
+и помечен hostid чужой системы, поэтому нужны `-f` и `zfs load-key`.
+Полный разбор граблей — [раздел 5.11](#511-zfs-диск-cachyos-zpcachyos).
 
 ```bash
-# Смонтировать (весь пул, только чтение)
-sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos
+# Смонтировать (одна строка, порядок шагов менять нельзя)
+sudo zpool import -o readonly=on -o altroot=/mnt/oldhome -f zpcachyos && \
+sudo zfs load-key zpcachyos && \
+sudo zfs mount -o ro zpcachyos/ROOT/cos/home
 
 # Размонтировать и выгрузить
-cd ~ && sudo zpool export zpcachyos
+cd ~ && sudo zfs unmount zpcachyos/ROOT/cos/home && \
+sudo zfs unload-key zpcachyos && \
+sudo zpool export zpcachyos
 ```
 
-Подробности и команды для чтения файлов — в разделе 5.11.
+⚠ `altroot` в `import` обязателен. Без него датасет смонтируется в `/home`
+поверх твоего домашнего каталога — грабли #26. После монтирования конфиги
+лежат в `/mnt/oldhome/home/advokat_babayki/.config` (135 записей, 1.5 ГБ),
+права root — нужен `sudo` или копирование наружу.
 
 ---
 
@@ -221,6 +229,8 @@ interactiveShellInit = ''   # ← ошибка «unexpected '='» УКАЗЫВА
 | `pkgs.ventoy` | — | помечен небезопасным, **валит `flake check`** |
 | `zfs.enable` | `boot.zfs.enabled` | но она **readOnly**, задавать нельзя — см. #16 |
 | `zfsPackages` | — | атрибут удалён, есть `boot.zfs.modulePackage` (internal) |
+| `-o hostid=0x…` | `-f` | `hostid` не свойство пула, только хоста — #18a |
+| `-o canmount=on` | `zfs set canmount` | `canmount` не свойство пула, только датасета — #18b |
 
 ### 5.4 Имена пакетов
 
@@ -370,9 +380,45 @@ cat /nix/store/*-initrd-nixos.conf     # ← какие модули грузя�
 ### 5.11 ZFS: диск CachyOS `zpcachyos`
 
 Старый системный диск CachyOS на `nvme0n1p2` (949 ГБ, метка `zpcachyos`,
-feature version `5000` = OpenZFS 2.2). Нужен, чтобы достать конфиги KDE/Plasma
+feature version `5000` = OpenZFS 2.2). Нужен, чтобы читать конфиги KDE/Plasma
 старой установки. Модуль ZFS в систему встроен, но пул **никогда не импортируется
 автоматически** — только вручную и только read-only.
+
+### Рабочие команды (проверены на этой машине)
+
+Монтирование — одна строка, порядок действий менять нельзя:
+
+```bash
+sudo zpool import -o readonly=on -o altroot=/mnt/oldhome -f zpcachyos && \
+sudo zfs load-key zpcachyos && \
+sudo zfs mount -o ro zpcachyos/ROOT/cos/home
+```
+
+Размонтирование:
+
+```bash
+cd ~ && sudo zfs unmount zpcachyos/ROOT/cos/home && \
+sudo zfs unload-key zpcachyos && \
+sudo zpool export zpcachyos
+```
+
+Три шага на монтирование обязательны в таком порядке: `import` с `altroot` (единственное
+место, где `altroot` разрешён) → `load-key` (диск зашифрован) → `mount` в `/mnt/oldhome/home`.
+
+### Структура пула
+
+```
+zpcachyos                       encryption aes-256-gcm, keylocation=prompt
+└─ROOT                          canmount=off      ← из-за этого -R не работает
+  └─cos                         canmount=off
+    ├─home                      161G   mountpoint=/home   ← это и нужно
+    ├─root                      20.9G  canmount=noauto
+    ├─varcache                  9.65G
+    └─varlog                    39.9M
+zpcachyos/ROOT/cos@pre-restore   снимок
+```
+
+### Грабли раздела
 
 **#16. Старый API `zfs.enable` в nixpkgs 26.05 не существует.**
 
@@ -414,26 +460,46 @@ error: Failed assertions:
 
 Встроенный дефолт из `profiles/base.nix` (`8425e349`) **не применяется** в этой
 конфигурации — проверено, `config.networking.hostId` даёт `null`. Задаём явно в
-`hosts/thinkpad/default.nix`.
+`hosts/thinkpad/default.nix` значение `ed6a6bb1`.
 
-⚠ **Значение обязано совпадать с тем, что было при создании пула.** Hostid
-записывается в метку ZFS-пула. Пул `zpcachyos` создан установщиком CachyOS на
-**этом же ноутбуке**, поэтому в конфиг вписано `ed6a6bb1` — первые 8 символов
-`/etc/machine-id` (`ed6a6bb17ab5458a831ce05533751ce4`), так их генерирует
-установщик NixOS. Если вписать случайное значение, `zpool import` откажет:
+⚠ **НЕ утверждай, что hostid пула берётся из `/etc/machine-id`. Это неверно,
+и на этой машине было опровергнуто фактами.** Установщик CachyOS сгенерировал
+пулу **случайный** hostid `7f3a9c21`, не связанный с `machine-id` (`ed6a6bb1…`).
+Тот же ноутбук, тот же hostname `AdvokatThinkPad` — но hostid разный.
+
+Поэтому при импорте всегда нужен `-f`:
 
 ```
-cannot import 'zpcachyos': the pool has a hostid of ... which does not match the system hostid
+cannot import 'zpcachyos': pool was previously in use from another system.
+Last accessed by AdvokatThinkPad (hostid=7f3a9c21)
+The pool can be imported, use 'zpool import -f' to import the pool.
 ```
 
-⚠ **Пул `zpcachyos` НЕ принадлежит этой системе.** Его hostid известен по
-`/etc/machine-id` только потому, что CachyOS ставился на этот же ноутбук. Если
-диск приехал с другой машины — значение в конфиге нужно будет менять, и
-`zpool import` придётся делать с `-o hostid=0x<значение>`. Проверять надо через:
+**#18a. Флага `-o hostid=0x…` НЕ СУЩЕСТВУЕТ.** Очень соблазнительно — сначала
+придумаешь, что раз можно задать `keylocation`, то можно и hostid. Нельзя:
 
-```bash
-sudo zdb -l /dev/nvme0n1p2 | grep -i hostid
 ```
+property 'hostid' is not a valid pool or vdev property
+```
+
+`hostid` — свойство уровня **хоста** (его настраивают `genhostid`/`zgenhostid`),
+а не пула. Список валидных свойств импорта: `zpoolprops(7)`. Правильный ответ —
+`-f`, а не подмена hostid.
+
+**#18b. `-o canmount=on` на импорте тоже не работает** — по той же причине:
+`canmount` свойство датасета (`zfsprops(7)`), а `-o` на импорте принимает
+только свойства пула:
+
+```
+property 'canmount' is not a valid pool or vdev property
+```
+
+⚠ **Hostid системы (`ed6a6bb1`) и hostid пула (`7f3a9c21`) не совпадают, и
+разрешается это флагом `-f` + `readonly=on`.** В readonly-пуле ZFS не может
+переписать метку, поэтому hostid пула остаётся прежним — и `-f` потребуется
+при каждом импорте. Это осознанно: менять `networking.hostId` в конфиге на
+`7f3a9c21` означало бы пересборку ради значения, которое при `readonly=on`
+всё равно не даёт писать в пул.
 
 **#19. `boot.zfs.forceImportRoot` по умолчанию `true` — не оставляй так.**
 
@@ -482,65 +548,140 @@ zpool version
 auto-loaded` означает «нужен ребут», а не «сломан конфиг».** Проверять после
 перезагрузки.
 
-**Рабочий цикл доступа к старому диску:**
+**#22. Пул зашифрован — без `zfs load-key` монтирование не пройдёт.**
 
 ```bash
-# 1. Посмотреть, что вообще видно
-zpool import
-
-# 2. Импорт + монтирование ВСЕГО пула рекурсивно, только на чтение.
-#    -R (--root) переопределяет корень монтирования, рекурсивно поднимает
-#    все датасеты в указанный каталог — одной командой, без обхода по
-#    датасетам через `zfs mount`.
-#    readonly=on — запрет записи на уровне ядра, пул физически не изменить.
-sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos
-
-# 3. Смотреть, что внутри
-zfs list -r zpcachyos
-ls -la /mnt/oldhome
-
-# 4. Размонтировать и выгрузить (export сам размонтирует все датасеты).
-#    Выйти из каталога первым, иначе export не сможет освободить датасет.
-cd ~
-sudo zpool export zpcachyos
+zfs get -r encryption,keyformat,keylocation,keystatus zpcachyos
+# zpcachyos       encryption  aes-256-gcm
+# zpcachyos       keylocation prompt
+# zpcachyos       keystatus   unavailable
 ```
 
-**#22. Файлы внутри принадлежат root — агент их не прочитает.**
+Без ключа:
 
-Даже в read-only пуле права сохраняются: `~/.config` старого пользователя
-принадлежит root. Для чтения агентом нужен `sudo`, либо копирование наружу:
+```
+cannot mount 'zpcachyos/ROOT/cos/home': encryption key not loaded
+```
+
+Ключ общий для всего пула: `keylocation = prompt` задан один раз на корне,
+остальные датасеты наследуют (`source = default`). Значит пароль вводится
+**один раз** и открывает всё. `keyformat = passphrase` — это пароль, который
+вводился при установке CachyOS на графе `zfs-install`. **Это не пароль LUKS
+текущей системы NixOS**, их путать нельзя.
+
+Ключ не переживает перезагрузку — после каждого ребута `load-key` нужен заново.
+Проверить, открыт ли: `zfs get -r keystatus zpcachyos` → `available`.
+
+Размонтирование должно выгружать ключ из памяти ядра: `zfs unload-key zpcachyos`.
+
+**#23. `altroot` задаётся ТОЛЬКО при импорте.**
+
+Ни `zfs set altroot=…`, ни `-o altroot=…` в `zfs mount`:
+
+```
+property 'altroot' can only be set during pool creation or import
+```
+
+По man это свойство **пула** (в `zpoolprops(7)`, не в `zfsprops(7)`), и оно
+непостоянное — *«valid only while the system is up»*. Значит после каждой
+перезагрузки `altroot` надо передавать заново в `zpool import`.
+
+**#24. `zfs mount` НЕ принимает точку монтирования вторым аргументом.**
+
+```
+sudo zfs mount -o ro zpcachyos/ROOT/cos/home /mnt/oldhome
+# too many arguments
+# usage: mount [-j]  /  mount [-flvO] [-o opts] <-a|-R filesystem|filesystem>
+```
+
+Точка берётся только из свойства `mountpoint` (или сдвигается на `altroot`
+пула). Формы с двумя аргументами в ZFS 2.4.4 нет.
+
+**#25. `-R` при импорте НЕ работает — молча монтирует вхолостую.**
+
+```
+sudo zpool import -R /mnt/oldhome -o readonly=on -f zpcachyos
+# ошибок нет, но /mnt/oldhome ПУСТ
+```
+
+Причина: у родителя `zpcachyos/ROOT/cos` стоит `canmount = off`, а это
+*«the file system cannot be mounted»* — запрет жёсткий, а не только
+автоматики. `zpool import -R` такой датасет пропускает.
+
+⚠ **`zfs list` врёт в этой ситуации.** Колонка `MOUNTPOINT` показывает
+*вычисленное* свойство, а не факт монтирования. Проверять надо так:
 
 ```bash
-sudo cp -a /mnt/oldhome/home/<старый_юзер>/.config ~/oldcachyos-config/
+zfs get -H -o value mounted zpcachyos/ROOT/cos/home    # yes / no
+findmnt -t zfs                                        # кто реально смонтирован
+```
+
+**#26. ⚠️ ГЛАВНАЯ ОПАСНОСТЬ: `zfs mount` без `altroot` перекрывает `/home`.**
+
+Это случилось в этой сессии. `mountpoint` датасета `home` = `/home`, поэтому:
+
+```bash
+# ОПАСНО — монтирует датасет ПОВЕРХ твоего домашнего каталога
+sudo zfs mount -o ro zpcachyos/ROOT/cos/home
+```
+
+Признак, по которому это заметили: `fish` не смог записать историю —
+
+```
+Unable to create temporary file '.../fish_historysSxFIXbI34':
+Файловая система доступна только для чтения (os error 30)
+```
+
+Данные не пропали (датасет смонтирован `ro`, поверх ничего не писалось), но
+система на это время осталась без домашнего каталога. **Правило: всегда
+задавай `altroot` при импорте и ПРОВЕРЯЙ результат до монтирования:**
+
+```bash
+# Должно напечатать /mnt/oldhome/home. Если напечатает /home — НЕ монтируй.
+zfs get -H -o value mountpoint zpcachyos/ROOT/cos/home
+```
+
+**Отладка:**
+
+```bash
+zpool status zpcachyos          # состояние пула
+zfs list -r zpcachyos           # структура датасетов
+zfs get -r keystatus zpcachyos  # открыт ли ключ
+zdb -l /dev/nvme0n1p2           # метка и hostid; работает БЕЗ модуля ZFS
+```
+
+`zdb` — userspace-утилита, ей читается hostid пула, если импорт ругается.
+
+**#27. Файлы внутри принадлежат root — агент их не прочитает.**
+
+Даже в read-only пуле права сохраняются: `~/.config` старого пользователя
+принадлежит root. Для чтения агентом нужен `sudo`, либо копирование наружу
+(`.config` весит 1.5 ГБ, из них полезного — десятки КБ):
+
+```bash
+mkdir -p ~/oldcachyos
+sudo cp -a /mnt/oldhome/home/advokat_babayki/.config ~/oldcachyos/
 ```
 
 Где лежат конфиги Plasma/KDE в старой системе:
 
-| Что | Путь |
-|---|---|
-| Настройки окон и эффектов KWin | `~/.config/kwinrc`, `~/.config/kwinoutputconfig.json` |
-| Панели, виджеты, Plasma | `~/.config/plasma-org.kde.plasma.desktop-appletsrc` |
-| Общие настройки KDE | `~/.config/kdeglobals`, `~/.config/ksmserverrc` |
-| Горячие клавиши | `~/.config/kglobalshortcutsrc` |
-| Dolphin | `~/.config/dolphinrc` |
-| Состояние Plasma (данные) | `~/.local/share/plasma/` |
-| Тема/значки (данные) | `~/.local/share/`, `~/.config/plasmarc` |
+| Что | Путь | Размер |
+|---|---|---|
+| Панели, виджеты, Plasma | `~/.config/plasma-org.kde.plasma.desktop-appletsrc` | 16 397 б |
+| KWin: 5 рабочих столов, тайлинг, ночная подсветка | `~/.config/kwinrc` | 3 335 б |
+| Горячие клавиши | `~/.config/kglobalshortcutsrc` | 25 460 б |
+| Общие настройки KDE | `~/.config/kdeglobals` | 4 131 б |
+| Dolphin | `~/.config/dolphinrc` | 178 б |
+| Тема Plasma | `~/.config/plasmarc` | 77 б |
+| Раскладка мониторов | `~/.config/kwinoutputconfig.json` | 2 138 б |
+| Данные Plasma (тема, look-and-feel) | `~/.local/share/plasma/` | 3.9 МБ |
 
-**Внимание к пути `-R`:** он монтирует весь пул целиком, включая `usr`, `nix` и
-`var` — это сотни гигабайт имён файлов. Для чтения конфигов обычно достаточно
-одного датасета с home: сначала `zfs list -r zpcachyos`, затем точечный импорт
-`sudo zpool import -o readonly=on <пул>/root/home` + `zfs mount -o ro <датасет> <путь>`.
-
-**Отладка, если импорт не идёт:**
-
-```bash
-zpool status zpcachyos        # состояние пула
-zdb -l /dev/nvme0n1p2         # метка, hostid, feature version — работает и без ZFS в ядре
-sudo zpool import -o readonly=on -d /dev/nvme0n1p2 zpcachyos
-```
-
-`zdb` не требует работающего модуля ZFS — это userspace-утилита. Ею читается
-`hostid`, если импорт ругается на несовпадение.
+⚠ **При переезде на NixOS эти настройки частично потеряны.** Сравнение старого
+CachyOS с текущей системой: `kwinrc` 3 335 б против 278 б (5 рабочих столов
+против одного, потеряны ночная подсветка и привязки к плагинам),
+`appletsrc` 16 397 б против 4 628 б (раскладка панелей), `plasmarc` отсутствует.
+Plasma поднимается через `services.desktopManager.plasma6.enable` чистой, без
+переноса настроек. Если нужно вернуть — сравнивать файлы и переносить осознанно.
 
 ---
 
@@ -580,9 +721,10 @@ in { has_kate = ok "kate"; }'
 | Только Plasma 6 | Niri-конфиг был в монолите, выбран отказ от него |
 | `services.xserver` **выключен** | конфликтует с Plasma 6 Wayland, тянет лишний X |
 | `unstablePkgs` только для ядра, ZFS и opencode | остальное — стабильная 26.05; opencode 1.15.10 на stable против 1.18.31 на unstable. ZFS обязан совпадать с ядром |
-| zfs-диск CachyOS: поддержка есть, автоимпорта нет | монтируется вручную одной командой, только read-only. Нужен, чтобы читать старые конфиги KDE |
-| `networking.hostId = "ed6a6bb1"` | первые 8 символов `/etc/machine-id`; ZFS требует hostId, и он должен совпасть с hostid пула `zpcachyos`, иначе `zpool import` откажет |
+| zfs-диск CachyOS: поддержка есть, автоимпорта нет | монтируется вручную одной строкой, только read-only. Нужен, чтобы читать старые конфиги KDE |
+| `networking.hostId = "ed6a6bb1"` | ZFS требует hostId, встроенный дефолт `8425e349` не применяется (даёт `null`). У пула `zpcachyos` СВОЙ случайный hostid `7f3a9c21` — расхождение снимается `-f` при `readonly=on`, менять значение не нужно |
 | `boot.zfs.forceImportRoot = false` | дефолт `true` импортировал бы старый пул при каждой загрузке; с 26.11 дефолтом станет `false` |
+| `altroot=/mnt/oldhome` при каждом `zpool import` | свойство непостоянное, живёт только до перезагрузки. Без него датасет `home` монтируется в `/home` и перекрывает домашний каталог |
 | `stateVersion = "26.05"` | менять только при осознанной миграции формата |
 
 ---
@@ -630,9 +772,12 @@ zpool list                                  # пуст — это правиль
 
 ## 10. Чего конфиг НЕ делает намеренно
 
-- Не автоимпортирует zfs-пул `zpcachyos` при загрузке — монтируется вручную:
-  `sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos`
-  и размонтируется через `sudo zpool export zpcachyos`
+- Не автоимпортирует zfs-пул `zpcachyos` при загрузке — монтируется вручную
+  одной строкой (см. раздел 4 и 5.11), только read-only, ключ вводится вручную
+- Не переносит настройки KDE/Plasma со старого CachyOS — Plasma поднята чистой.
+  Старые конфиги лежат на диске `zpcachyos` и читаются оттуда; часть настроек
+  (5 рабочих столов, ночная подсветка, раскладка панелей) при переезде потеряна —
+  сравнение в разделе 5.11, грабли #27
 - Не настраивает Niri (конфиг был в монолите, отказ от него осознанный)
 - Не настраивает сканирование: пакета `printscan` нет в 26.05 (есть `cups` + `hplip`)
 - Не включает `syncthing` как **системный** сервис — он пользовательский
