@@ -14,6 +14,8 @@
     ./fish.nix
     ./kitty.nix
     ./alacritty.nix
+    # Оформление и поведение Plasma, перенесённые с CachyOS.
+    ../desktop/kde.nix
   ];
 
   home.username = "advokat_babayki";

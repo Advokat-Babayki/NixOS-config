@@ -1,0 +1,21 @@
+[Libinput][13652][62844][Compx NOVA]
+PointerAccelerationProfile=1
+
+[Libinput][13652][62845][Compx NOVA]
+PointerAccelerationProfile=1
+
+[Libinput][2][10][TPPS/2 Elan TrackPoint]
+PointerAcceleration=0.000
+PointerAccelerationProfile=2
+
+[Libinput][2][7][SynPS/2 Synaptics TouchPad]
+DisableEventsOnExternalMouse=false
+DisableWhileTyping=false
+Enabled=true
+ScrollFactor=0.75
+
+[Libinput][6127][24815][Lenovo Bluetooth Mouse]
+PointerAccelerationProfile=1
+
+[Libinput][9639][64108][NOVA Mouse]
+PointerAccelerationProfile=1

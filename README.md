@@ -89,6 +89,7 @@ modules/
   hardware/amd.nix            графика, 32bit, микрокод, firmware
   audio.nix                   PipeWire + WirePlumber
   networking.nix              NetworkManager, firewall
+  proxy.nix                   Throne (VPN/VPN-прокси), TUN-режим
   security.nix                sudo, polkit, initrd
   gaming.nix                  Steam, GameMode
   fonts.nix                   Noto, Nerd Fonts
@@ -685,6 +686,75 @@ Plasma поднимается через `services.desktopManager.plasma6.enable
 
 ---
 
+### 5.12 Throne: TUN-режим и привилегии (обязательно к пониманию)
+
+**Симптом.** При переключении TUN-режима Throne выскакивает окно:
+> Unable to elevate privileges when installed with Nix … please install Throne via
+> `programs.throne.enable` and then set the `programs.throne.tunMode.enable` option
+
+**Причина.** Nix store read-only — поставить suid на `share/throne/Core` нельзя
+физически. Патч nixpkgs `nixos-disable-setuid-request.patch` поэтому выпиливает
+pkexec/suid и делает так: GUI ищет `throne-core` в PATH
+(`QStandardPaths::findExecutable`). Нашёл — берёт, не нашёл — показывает это окно.
+То есть Throne **полностью зависит** от `security.wrappers.throne-core`.
+
+**Решение (уже применено).** `modules/proxy.nix`:
+
+```nix
+programs.throne = {
+  enable = true;
+  tunMode.enable = true;   # создаёт обёртку
+};
+```
+
+Модуль создаёт `/run/wrappers/bin/throne-core` — не симлинк, а копию
+`security-wrapper` с выставленными capabilities (плюс `cap_setpcap`, который
+сервис добавляет сам, чтобы обёртка могла поднять их в ambient-набор):
+`cap_net_admin,cap_net_raw,cap_net_bind_service,cap_sys_ptrace,cap_dac_read_search+ep`.
+Их ровно ждёт `core-also-check-capabilities.patch` в throne-core, поэтому
+процесс поднимается не от root. Источник — `${package}/share/throne/Core`.
+
+**Грабли для агентов:**
+
+- **Никогда не запускать Throne путём до store.** `/nix/store/…-throne/bin/throne`
+  работает, но обёртки в PATH нет → то же окно. Только `throne` из
+  `systemPackages` или ярлык из меню.
+- **`tunMode.enable = false` ≠ «просто без TUN».** Это тихий откат на то самое окно.
+- **`tunMode.setuid` оставлен `false` намеренно.** setuid тоже работает, но даёт
+  процессу полного root; capabilities безопаснее и достаточно. Трогать, только
+  если capabilities не заработали.
+- **Правило polkit против лишних запросов к `resolvectl` не сработает** — оно под
+  условием `services.resolved.enable`, а DNS у нас ведёт NetworkManager. Не
+  поломка: sing-tun в TUN-режиме раздаёт DNS сам. Не пытайся «чинить», включая
+  resolved.
+- **Версия зафиксирована на stable (1.0.13), и это осознанно.** Модуль в
+  `nixpkgs 26.05` жёстко завязан на 1.0.13: он ищет `share/throne/Core` и создаёт
+  обёртку с именем `throne-core`. В `nixpkgs-unstable` версия 1.2.4, там бинарь
+  переименован в `ThroneCore`, и обёртка названа так же. Подстановка
+  `unstablePkgs.throne` через `programs.throne.package` даст **битый симлинк**
+  (`throne-core` → `share/throne/Core`, которого в 1.2.4 нет) — придётся вручную
+  объявлять `security.wrappers.ThroneCore` и обходить баг модуля. Если 1.2.4
+  реально нужна — это осознанный рефакторинг, а не однострочная правка.
+
+**Проверка после `nixos-rebuild switch`:**
+
+```bash
+ls -l /run/wrappers/bin/throne-core    # есть, НЕ битый
+getcap /run/wrappers/bin/throne-core  # cap_net_admin,cap_net_raw,…+ep
+command -v throne                     # путь из systemPackages
+```
+
+Если `throne-core` не появился после `switch` — перезапусти сервис вручную
+(`sudo systemctl restart suid-sgid-wrappers.service`) или сделай `reboot`.
+Обёртки создаёт **oneshot-сервис `suid-sgid-wrappers.service`** при
+`sysinit.target`, а не tmpfiles-правила: он каждый раз целиком пересобирает
+`/run/wrappers/bin` (атомарно, через временный каталог с последующим
+`mv`), поэтому битых симлинков там не бывает — либо обёртки нет вообще,
+либо она рабочая. Агент, который «починил конфиг, но `switch` не прогнал»,
+должен сказать об этом явно.
+
+---
+
 ## 6. Проверка имён пакетов
 
 Не угадывай имена — проверяй. `NIX_PATH` указывает на 26.05, работает оффлайн:
@@ -756,6 +826,14 @@ systemctl is-active display-manager          # active (SDDM)
 grep background_blur ~/.config/kitty/kitty.conf   # background_blur 1
 ```
 
+Проверка Throne (нужна, если чинили TUN-режим, см. 5.12):
+
+```bash
+ls -l /run/wrappers/bin/throne-core    # есть и не битый
+getcap /run/wrappers/bin/throne-core  # cap_net_admin,cap_net_raw,…+ep
+command -v throne                     # из systemPackages
+```
+
 Проверка ZFS (после перезагрузки, до неё модуль не загружен):
 
 ```bash
@@ -784,3 +862,8 @@ zpool list                                  # пуст — это правиль
   (`systemctl --user enable --now syncthing`)
 - Не задаёт пароль пользователя — ставится через `passwd`
 - Не включает `services.xserver` — конфликтовал бы с Plasma 6 Wayland
+- Не включает `services.resolved` — DNS раздаёт NetworkManager. Это ломает
+  только необязательное правило polkit внутри модуля Throne (5.12), на сам
+  TUN-режим не влияет
+- Не переносит Throne на `nixpkgs-unstable` (1.2.4) — модуль стабильной
+  ветки несовместим с переименованием `Core` → `ThroneCore` (5.12)

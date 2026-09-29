@@ -4,7 +4,7 @@
 #   hardware.nix  — диски, LUKS, btrfs, своп, загрузчик
 #   packages.nix  — environment.systemPackages
 #   services.nix  — фоновые службы
-#   ../../modules/ — переиспользуемые модули (desktop, audio, gaming, home)
+#   ../../modules/ — переиспользуемые модули (desktop, audio, gaming, home, proxy)
 
 {
   lib,
@@ -23,6 +23,7 @@
     ../../modules/hardware
     ../../modules/audio.nix
     ../../modules/networking.nix
+    ../../modules/proxy.nix
     ../../modules/security.nix
     ../../modules/gaming.nix
     ../../modules/fonts.nix
