@@ -36,17 +36,35 @@
 
   # ---- Обслуживание файловой системы ----
   # btrfs требует периодического trim на SSD, иначе деградирует скорость.
+  #
+  # Раз в неделю (дефолт systemd) для этого ноутбука мало: при работающем
+  # Plasma, вручную смонтированном старом пуле ZFS и постоянной записи
+  # в кэш свободных блоков накапливается быстрее, чем trim их возвращает.
+  # Раз в сутки — безопасная частота, накладные расходы незаметны.
+  # На / и /home дополнительно включён async discard, так что ручной trim
+  # работает как страховка, а не как основной механизм.
   services.fstrim.enable = true;
+  services.fstrim.interval = "daily";
 
-  # ---- Планировщик приоритетов CPU (заменяет CachyOS chwd) ----
-  # tuned-ppd в 26.05 живёт в отдельном модуле services.power-profiles-daemon.
-  # Включаем только tuned: два профилировщика одновременно конфликтуют.
-  services.tuned.enable = true;
+  # ---- Профили энергопотребления ----
+  # Раньше здесь стоял tuned с активным профилем "powersave" — то есть
+  # ЭКОНОМИЧНЫЙ профиль на ноутбуке, включённом в розетку. Для рабочей
+  # машины это неверно. В CachyOS этим занимается power-profiles-daemon,
+  # который сам переключает профиль по факту питания: "performance" на
+  # AC, "power-saver" на батарее.
+  #
+  # Второй момент: tuned конфликтует с power-profiles-daemon (юнит
+  # power-profiles-daemon.service в Conflicts=, проверено в
+  # systemctl cat tuned.service), поэтому включаем только один.
+  # Для power-profiles-daemon это ещё и правильнее: после включения
+  # amd_pstate=active (hosts/thinkpad/hardware.nix) управление частотой
+  # идёт через EPP, который поддерживает именно PPD, а tuned поверх
+  # acpi-cpufreq/EPP почти ничего не мог.
+  services.power-profiles-daemon.enable = true;
 
   # ---- Аварийное завершение при нехватке памяти ----
-  # С 8 ГБ RAM и включённым свопом это полезно: вытесняет холодные
-  # процессы раньше, чем OOM killer убьёт что-то важное.
-  services.earlyoom.enable = true;
+  # Настройки живут в modules/memory.nix вместе с zram: там же решено,
+  # с какого порога earlyoom вмешивается и кого он не трогает.
 
   # ---- Приоритеты процессов (заменяет ananicy-cpp.service) ----
   services.ananicy.enable = true;

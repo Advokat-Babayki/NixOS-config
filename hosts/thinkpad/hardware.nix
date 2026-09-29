@@ -38,7 +38,37 @@
   # sda3 не расшифровывается: пароль не спрашивается, раздел не монтируется.
   boot.initrd.kernelModules = [ "btrfs" "dm_crypt" ];
   # Ставим root=/ на маппер, а не на UUID контейнера.
-  boot.kernelParams = [ "rd.luks.uuid=2043fc2a-bcd1-4e68-91e7-91dafdd8c823" ];
+  #
+  # amd_pstate=active — ГЛАВНОЕ. Без него драйвер acpi-cpufreq отдаёт
+  # только три P-состояния (1.4 / 1.7 / 2.3 ГГц) и НИКОГДА не поднимается
+  # выше базовых 2.3 ГГц, хотя 3700U умеет boost до 3.9-4.0 ГГц:
+  #   scaling_max_freq = 2300000  при  cpuinfo_max_freq = 4000000
+  # Проверено до правки: под нагрузкой на 8 потоков ровно 2295 МГц.
+  # В режиме active драйвер amd_pstate берёт управление частотой и
+  # boost начинает работать. Проверка после ребута:
+  #   cat /sys/devices/system/cpu/cpufreq/scaling_driver   -> amd_pstate
+  #   cat /sys/devices/system/cpu/cpufreq/scaling_max_freq -> ~3900000
+  #
+  # mitigations=off — как в CachyOS. Без этого в /sys/.../vulnerabilities
+  # видно "SMT vulnerable", retpolines и IBPB перед каждым возвратом в
+  # userspace: на Zen 2 это 5-15% однопоточной производительности.
+  # Цена — Spectre/Meltdown больше не глушатся. Существующие в nixpkgs
+  # mitigations=off патчи (kvm, spectre) с этой опцией несовместимы —
+  # они не включаются, ошибок не будет.
+  #
+  # nowatchdog / nmi_watchdog=0 — убирают из periodic-таймеров две
+  # задачи, которые на ноутбуке с включённым ACPI дают постоянные
+  # микропаузы в планировщике.
+  #
+  # nohibernate НЕ указываем: boot.enableHibernate по умолчанию false,
+  # и модуль сам добавляет "nohibernate" в cmdline. Дублировать не нужно.
+  boot.kernelParams = [
+    "rd.luks.uuid=2043fc2a-bcd1-4e68-91e7-91dafdd8c823"
+    "amd_pstate=active"
+    "mitigations=off"
+    "nowatchdog"
+    "nmi_watchdog=0"
+  ];
 
   # ---- Файловые системы (1:1 с рабочим /etc/fstab) ----
   #
@@ -47,23 +77,64 @@
   # и initrd падает с "Failed to mount /sysroot" → emergency shell.
   # Без опций btrfs монтирует default-субволюм, а он здесь subvolid 5
   # (верхний) — ровно то, что нужно. Именно так выглядит рабочий fstab.
+  #
+  # noatime вместо relatime (который был дефолтом). relatime пишет atime
+  # при каждом чтении файла, если с прошлой записи прошло больше часа.
+  # На ноутбуке с SSD это постоянные лишние записи в btrfs-лог и метаданные.
+  # Аргументы "atime" не нужны — ядро само выберет relatime при noatime
+  # для файлов, открытых O_NOATIME, чего достаточно для KWin и браузеров.
+  #
+  # compress=zstd:3 — btrfs без сжатия работал с Data ratio 1.00.
+  # На / лежит 218 ГБ, из них заметная доля — /nix/store и пакеты:
+  # сжатый zstd:3 даёт на текстовых файлах и бинарях 25-40%, а распаковка
+  # на лету почти бесплатна по CPU. Максимум 1 ГБ RAM на ядро и на
+  # одно сжатие — не на файл, то есть много открытых файлов не съедают RAM.
+  # Раскладка по сжатию (1 ГБ на поток) по умолчанию 1. В 26.05 есть
+  # опция btrfs compression-threshold, но трогать её не нужно.
+  #
+  # nodatacow на /nix. Магазин /nix и так read-only (nosuid,nodev,ro),
+  # контрольные суммы CoW там бесполезны: они только тратят CPU на
+  # пересчёт и загрязняют кэш метаданных. Именно так настроен /nix
+  # в установщике NixOS, если выбран btrfs без шифрования поверх.
+  # ВАЖНО: nodatacow несовместим со сжатием и с шифрованием
+  # подфайла. Ошибка монтирования — "cannot set compression and
+  # nodatacow". Поэтому /nix монтируется БЕЗ compress.
+  #
+  # discard (async) вместо fstrim-таймера: на btrfs async discard
+  # не блокирует пути записи, в отличие от fstrim раз в неделю.
+  # ssd-опция ставится ядром автоматически для вращающихся=false.
   fileSystems."/" = {
     device = "/dev/mapper/luks-2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
     fsType = "btrfs";
+    options = [
+      "noatime"
+      "compress=zstd:3"
+      "discard"
+    ];
   };
 
   fileSystems."/home" = {
     device = "/dev/mapper/luks-2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
     fsType = "btrfs";
-    options = [ "subvol=home" ];
+    options = [
+      "subvol=home"
+      "noatime"
+      "compress=zstd:3"
+      "discard"
+    ];
   };
 
   # x-initrd.mount NixOS подставляет для /nix сам — в options его указывать
   # не нужно, иначе в fstab он дублируется.
+  # nodatacow и compress вместе btrfs НЕ принимает (см. выше).
   fileSystems."/nix" = {
     device = "/dev/mapper/luks-2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
     fsType = "btrfs";
-    options = [ "subvol=nix" ];
+    options = [
+      "subvol=nix"
+      "noatime"
+      "nodatacow"
+    ];
   };
 
   fileSystems."/boot" = {
@@ -81,10 +152,15 @@
   # Опция называется randomEncryption (не randomTruncate): перед каждым
   # включением свободные страницы файла заполняются случайными байтами,
   # чтобы в своп не утекало содержимое памяти.
+  #
+  # priority = -1: ниже zram (приоритет 100 из modules/memory.nix), поэтому
+  # ядро наполняет сначала сжатый своп в RAM и трогает диск только когда
+  # zram исчерпан. Файл остаётся страховкой на случай несжимаемых данных.
   swapDevices = [
     {
       device = "/swapfile";
       randomEncryption = true;
+      priority = -1;
     }
   ];
 

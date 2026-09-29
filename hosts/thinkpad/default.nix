@@ -22,6 +22,7 @@
     ../../modules/desktop
     ../../modules/hardware
     ../../modules/audio.nix
+    ../../modules/memory.nix
     ../../modules/networking.nix
     ../../modules/proxy.nix
     ../../modules/security.nix
@@ -90,6 +91,14 @@
     "flakes"
   ];
   nixpkgs.config.allowUnfree = true;
+
+  # auto-optimise-store: в CachyOS (как и в Arch) дефолт — true, то есть
+  # Nix хардлинкает одинаковые файлы в /nix/store. У одного и того же
+  # пакета повторяются LICENSE, man-страницы, .so без изменений —
+  # после хардлинков они занимают место ОДИН раз. На 7.5 ГБ RAM это даёт
+  # заметно больше эффективного кэша страниц.
+  # Цена — трата CPU при записи в store, для ноутбука незаметно.
+  nix.settings.auto-optimise-store = true;
 
   # ---- Файловые системы: tmpfs для /tmp ----
   boot.tmp.useTmpfs = true;
