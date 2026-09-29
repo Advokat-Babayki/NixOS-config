@@ -24,6 +24,12 @@
 }:
 
 let
+  # ВНИМАНИЕ, типичная ловушка Nix: внутри derivation путь ./assets/Theme
+  # становится store-путём, и его последний компонент — не "Theme",
+  # а "<хеш>-Theme". Поэтому `cp -r ${./assets/Theme} dest/` даёт
+  # dest/<хеш>-Theme, и Plasma не находит тему. Правильно — копировать
+  # СОДЕРЖИМОЕ каталога через "/." : `cp -r ${./assets/Theme}/. dest/Theme/`.
+
   # Файлы, которые копируются в ~/.config. Порядок не важен.
   managedConfigs = [
     "kdeglobals"
