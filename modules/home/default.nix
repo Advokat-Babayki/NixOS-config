@@ -25,6 +25,10 @@
     # fish в PATH, чтобы пользовательский промпт видел nix-каталоги.
     # Тот же пакет указан в packages.nix для системного PATH.
     shell = pkgs.fish;
+    # linger — демон пользователя живёт и до входа в графическую сессию.
+    # Нужен syncthing (modules/home/sync.nix): синхронизация стартует
+    # сразу после загрузки, а не после логина в Plasma.
+    linger = true;
     # wheel — sudo; video/audio — доступ к устройствам; storage — mount
     # без polkit-запросов; adbusers — adb для работы с телефоном.
     # zfs — доступ к импортированным пулам ZFS без polkit/sudo.

@@ -14,6 +14,8 @@
     ./fish.nix
     ./kitty.nix
     ./alacritty.nix
+    # Пользовательские службы: syncthing.
+    ./sync.nix
     # Глобальный промпт opencode.
     ./opencode.nix
     # Оформление и поведение Plasma, перенесённые с CachyOS.

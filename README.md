@@ -113,6 +113,7 @@ modules/
   fonts.nix                   Noto, Nerd Fonts
   home/default.nix            пользователь, HM-обвязка
   home/user.nix               точка входа пользователя
+  home/sync.nix               пользовательский сервис syncthing
   home/opencode.nix           глобальный промпт opencode (AGENTS.md)
   home/assets/opencode/       AGENTS.md
   home/{fish,kitty,alacritty,git}.nix   dotfiles
@@ -1199,7 +1200,8 @@ done
 - Не настраивает Niri (конфиг был в монолите, отказ от него осознанный)
 - Не настраивает сканирование: пакета `printscan` нет в 26.05 (есть `cups` + `hplip`)
 - Не включает `syncthing` как **системный** сервис — он пользовательский
-  (`systemctl --user enable --now syncthing`). Конфиг Syncthing намеренно
+  (`modules/home/sync.nix`), стартует сам вместе с сессией, `systemctl --user
+  enable` вручную больше не нужен. Конфиг Syncthing намеренно
   удалён: на старой системе их было четыре с разными Device ID, и чистый
   старт надёжнее переноса. Инициализируется заново, как новое устройство
 - Не задаёт пароль пользователя — ставится через `passwd`
