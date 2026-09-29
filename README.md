@@ -53,9 +53,17 @@ nvme0n1p2  zfs 949G         диск CachyOS — намеренно игнори
    LUKS-UUID как btrfs нельзя — установщик так пишет только в связке с
    `boot.initrd.luks.devices`.
 
-2. **`/` — это subvolid 5 (верхний субволюм), а не именованный `root`.** В Nix это
-   `options = [ "subvol=" ]` — с пустым значением. Субволюма с именем `root` не
-   существует. Прежний конфиг указывал `subvol=root` — это не работает.
+2. **`/` — это subvolid 5 (верхний субволюм), и в конфиге для него НЕТ опций
+   монтирования.** Субволюма с именем `root` не существует, поэтому
+   `options = [ "subvol=root" ]` не работает. Но и пустое `options = [ "subvol=" ]`
+   **не работает тоже** — ядро отвергает его с
+   `fsconfig() failed: btrfs: Bad value for 'subvol'`, initrd падает с
+   `Failed to mount /sysroot` и уходит в emergency shell. Правильно: не указывать
+   `options` вообще — btrfs сам монтирует default-субволюм, а он здесь и есть
+   subvolid 5.
+
+   Это была причина падения 2026-09-28: поколение 20260927 не загрузилось,
+   `/sysroot` не смог смонтироваться. Откат — поколение 20260925.
 
 3. **Своп — файл `/swapfile` внутри корня, а не `sda3`.** `sda3` — второй LUKS-контейнер,
    созданный установщиком и никогда не использованный. Если добавить его в
@@ -296,6 +304,49 @@ flake'ом из `~/NixOS-config`. Агент может по ошибке отр
 
 **#14. Ранние проверки в этой сессии делались через `<nixpkgs>` из `NIX_PATH`
 (`26.05pre-git`) — это совпадает с целевой веткой, результаты валидны.**
+
+### 5.10 Initrd: ошибка монтирования = система не грузится
+
+**#15. `nix flake check` проходит, `nix build` проходит — и initrd всё равно
+может быть нерабочим.** Конфиг валиден на уровне Nix, но монтирование `/`
+происходит в initrd, уже под ядром. Ошибка видна только при загрузке.
+
+Симптомы, которые означают «initrd, а не конфиг Nix»:
+
+```
+[FAILED] Failed to mount /sysroot.
+[DEPEND] Dependency failed for /sysroot/nix.
+You are in emergency mode.
+```
+
+Пароль LUKS в этом случае принимается, `/dev/mapper/luks-…` находится — значит
+дело не в пароле, а в строке fstab или в монтировании.
+
+**Как проверить initrd ДО `reboot`** (initrd — это cpio с zstd-хвостом, первые
+512 КБ — микрокод, payload начинается с магии `28 b5 2f fd` на смещении 307200):
+
+```bash
+GEN=$(readlink -f /nix/var/nix/profiles/system)          # или nix build .#…toplevel
+python3 - <<'EOF'
+import sys
+d = open(sys.argv[1], 'rb').read()
+i = d.find(b'\x28\xb5\x2f\xfd')
+open('/tmp/initrd.zst', 'wb').write(d[i:])
+EOF
+zstd -d -f /tmp/initrd.zst -o /tmp/initrd.cpio
+cpio -id --quiet -D /tmp/initrd < /tmp/initrd.cpio
+cat /nix/store/*-initrd-fstab          # ← сгенерированный fstab initrd
+cat /nix/store/*-initrd-nixos.conf     # ← какие модули грузятся
+```
+
+Строка `/` в `initrd-fstab` должна быть ровно такой:
+```
+/dev/mapper/luks-… / btrfs x-initrd.mount 0 0
+```
+Если там есть `subvol=` — система не загрузится (см. факт 2 в разделе 2).
+
+**Правило: после любой правки дисков, LUKS, субволюмов или ядра — сначала
+распаковать initrd и посмотреть на fstab, и только потом `reboot`.**
 
 ---
 

@@ -14,6 +14,9 @@
 #
 # Второй LUKS-контейнер (sda3) намеренно НЕ включён в boot.initrd.luks.devices,
 # чтобы при загрузке запрашивался ровно ОДИН пароль — как сейчас.
+#
+# ГРАБЛИ (проверено на ядре 7.2.7, покой 2026-09-29): для "/" нельзя писать
+# options = [ "subvol=" ]. Пустое значение ядро отвергает, initrd не стартует.
 
 {
   lib,
@@ -38,11 +41,15 @@
   boot.kernelParams = [ "rd.luks.uuid=2043fc2a-bcd1-4e68-91e7-91dafdd8c823" ];
 
   # ---- Файловые системы (1:1 с рабочим /etc/fstab) ----
+  #
+  # ВАЖНО: у "/" НЕТ опции subvol. Ядро отвергает пустое значение с ошибкой
+  #   fsconfig() failed: btrfs: Bad value for 'subvol'
+  # и initrd падает с "Failed to mount /sysroot" → emergency shell.
+  # Без опций btrfs монтирует default-субволюм, а он здесь subvolid 5
+  # (верхний) — ровно то, что нужно. Именно так выглядит рабочий fstab.
   fileSystems."/" = {
     device = "/dev/mapper/luks-2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
     fsType = "btrfs";
-    # subvol= (пустое значение) = subvolid 5, верхний субволюм.
-    options = [ "subvol=" ];
   };
 
   fileSystems."/home" = {
@@ -51,13 +58,12 @@
     options = [ "subvol=home" ];
   };
 
+  # x-initrd.mount NixOS подставляет для /nix сам — в options его указывать
+  # не нужно, иначе в fstab он дублируется.
   fileSystems."/nix" = {
     device = "/dev/mapper/luks-2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
     fsType = "btrfs";
-    options = [
-      "subvol=nix"
-      "x-initrd.mount"
-    ];
+    options = [ "subvol=nix" ];
   };
 
   fileSystems."/boot" = {
