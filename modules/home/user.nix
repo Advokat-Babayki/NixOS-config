@@ -14,6 +14,8 @@
     ./fish.nix
     ./kitty.nix
     ./alacritty.nix
+    # Глобальный промпт opencode.
+    ./opencode.nix
     # Оформление и поведение Plasma, перенесённые с CachyOS.
     ../desktop/kde.nix
   ];

@@ -8,6 +8,7 @@ RightButton;NoModifier=org.kde.contextmenu
 [Containments][117]
 formfactor=0
 immutability=1
+lastScreen=0
 location=0
 plugin=org.kde.plasma.folder
 wallpaperplugin=org.kde.image
@@ -22,6 +23,7 @@ SlidePaths=/usr/share/wallpapers/
 [Containments][118]
 formfactor=2
 immutability=1
+lastScreen=0
 location=4
 plugin=org.kde.panel
 wallpaperplugin=org.kde.image
@@ -56,6 +58,7 @@ AppletOrder=119;120
 [Containments][121]
 formfactor=3
 immutability=1
+lastScreen=0
 location=5
 plugin=org.kde.panel
 wallpaperplugin=org.kde.image

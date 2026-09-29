@@ -1,17 +1,20 @@
 # Plasma 6: оформление и поведение рабочего стола, перенесённые с CachyOS.
 #
-# Файлы ~/.config/kde* Plasma ПИШЕТ сама (панели при перетаскивании, kwinrc
-# при перемещении окон, kdeglobals при смене темы). Поэтому обычный
-# xdg.configFile не годится: он делает симлинк в /nix/store, который
-# доступен только на чтение, и Plasma падает с ошибкой при сохранении.
+# ДЕКЛАРАТИВНО ПОЛНОСТЬЮ: репозиторий — единственный источник истины.
+# При каждом nixos-rebuild конфиги накладываются заново, поэтому перенос
+# системы воспроизводим, а настройки не теряются. Всё, что меняется
+# через System Settings, затирается следующим rebuild — правится
+# в assets/kde/, а не в интерфейсе.
 #
-# Здесь поэтому используется home.activation: файлы копируются как обычные
-# записываемые файлы, но ТОЛЬКО при первом применении или когда сам
-# конфиг изменился в репозитории (сверка по хешу). Правки, сделанные
-# руками в System Settings, при обычном nixos-rebuild не затираются.
+# Файлы ~/.config/kde* Plasma ПИШЕТ сама во время сессии (панель
+# перетащили, тему сменили, окно переместили). Поэтому здесь копирование
+# через home.activation, а не xdg.configFile: симлинк в /nix/store
+# доступен только на чтение, и Plasma при записи падает с ошибкой.
+# Результат тот же (состояние = репозиторий), но файлы остаются
+# записываемыми, поэтому текущая сессия работает без сбоев.
 #
-# Темы (Aurorae, Look-and-feel) ставятся через home.file — они только
-# читаются, симлинк тут уместен и не создаёт проблем.
+# Темы (Aurorae, Look-and-feel, plasma-тема) ставятся через home.file:
+# их Plasma только читает, симлинк тут уместен и не мешает.
 
 {
   lib,
@@ -44,32 +47,22 @@ let
     cp ${./assets/kde}/* "$out/"
   '';
 
-  # Метка версии конфигов. Берём store-путь derivation: он меняется
-  # ровно тогда, когда меняется содержимое каталога. Правки, сделанные
-  # руками в System Settings, при обычном nixos-rebuild не затираются —
-  # пока не изменён сам конфиг в репозитории.
-  configHash = plasmaConfigs.outPath;
-
   # ---- Тема окон Se7enAero (Aurorae) ----
-  # Пакета в nixpkgs нет, поэтому своя derivation через fetchurl.
-  # sha256 зафиксирован: если автор выложит другую версию, сборка упадёт
-  # с понятным сообщением вместо молчаливой смены внешнего вида окон.
-  # GPL-2.0+, автор LinLinXZA, 14 файлов, 46 КБ.
+  # Файлы лежат в assets/, а не качаются через fetchurl. Причина: нужной
+  # сборки нет ни в nixpkgs, ни в репозитории автора на GitHub — там
+  # лежит старая версия с decoration.svgz на 3.5 КБ вместо
+  # decoration.svg на 217 КБ, из-за чего рамки окон были полностью
+  # прозрачными. В kde-look за тему стоит антибот (Anubis), поэтому
+  # автоматическая загрузка оттуда тоже ненадёжна. assets/ — это ровно
+  # те файлы, которые стояли на CachyOS. GPL-2.0+, автор LinLinXZA.
   se7enAero = pkgs.stdenvNoCC.mkDerivation {
     pname = "Se7enAero";
     version = "0.3";
-    src = pkgs.fetchurl {
-      url = "https://raw.githubusercontent.com/linlinxza/Windows-7-Full-Theme-KDE-Plasma-only-/master/Se7enAero.zip";
-      hash = "sha256-kAqOI25IdY+KOirxYNTFe9vUznXkjDY+RyZRJpM/B+I=";
-    };
-    # stdenv сам не умеет распаковывать zip, unzip нужен в сборке.
-    nativeBuildInputs = [ pkgs.unzip ];
+    src = ./assets/aurorae-se7enaero;
+    dontUnpack = true;
     installPhase = ''
-      # unpackPhase уже вошёл в каталог Se7enAero, поэтому копируем
-      # содержимое текущего каталога, а не сам каталог.
       mkdir -p "$out/share/aurorae/themes/Se7enAero"
       cp -r . "$out/share/aurorae/themes/Se7enAero/"
-      chmod -R u+w "$out"
     '';
   };
 
@@ -83,6 +76,24 @@ let
     mkdir -p "$out/share/plasma/look-and-feel"
     cp -r ${./assets/cachyos-lnf/Main} "$out/share/plasma/look-and-feel/"
   '';
+
+  # ---- Plasma-тема Se7enAeroStyle (Aero-оформление панелей и виджетов) ----
+  # На CachyOS лежала рядом, но plasmaparc её не подключал: активной была
+  # Breeze. Ставим как доступную — переключается в System Settings ->
+  # Глобальная тема. НЕ навязываем, иначе вид уедет от CachyOS.
+  se7enAeroStyle = pkgs.runCommand "Se7enAeroStyle" { } ''
+    mkdir -p "$out/share/plasma/desktoptheme"
+    cp -r ${./assets/Se7enAeroStyle} "$out/share/plasma/desktoptheme/"
+  '';
+
+  # ---- Global theme Se7enAero (полный Aero-набор) ----
+  # Тоже лежала на CachyOS неактивной. Её contents/defaults задают
+  # Win7OS/fusion/Win11 — а в kdeglobals на CachyOS этих значений не
+  # было, значит применялась Main (Breeze). Ставим как запасной вариант.
+  se7enAeroGlobal = pkgs.runCommand "Se7enAero-global" { } ''
+    mkdir -p "$out/share/plasma/look-and-feel"
+    cp -r ${./assets/Se7enAero} "$out/share/plasma/look-and-feel/"
+  '';
 in
 {
   # ---- Тема окон ----
@@ -91,24 +102,28 @@ in
   # ---- Global theme (цвета, иконки, стиль) ----
   home.file.".local/share/plasma/look-and-feel/Main".source = "${cachyosLookAndFeel}/share/plasma/look-and-feel/Main";
 
-  # ---- Конфиги Plasma ----
+  # ---- Запасные темы: доступны, но не навязаны ----
+  home.file.".local/share/plasma/desktoptheme/Se7enAeroStyle".source = "${se7enAeroStyle}/share/plasma/desktoptheme/Se7enAeroStyle";
+  home.file.".local/share/plasma/look-and-feel/Se7enAero".source = "${se7enAeroGlobal}/share/plasma/look-and-feel/Se7enAero";
+
+  # ---- Конфиги Plasma: накладываются при КАЖДОМ rebuild ----
+  # Репозиторий — единственный источник истины. Любая правка через System
+  # Settings затирается следующим nixos-rebuild.
+  #
+  # Почему копирование, а не xdg.configFile (симлинк в /nix/store):
+  # Plasma пишет в эти файлы прямо во время сессии (панель перетащили,
+  # тему сменили, окно переместили). Через симлинк в store запись
+  # падает — Plasma ругается или молча теряет настройки. Копия даёт тот
+  # же гарантированный результат (состояние = репозиторий), но остаётся
+  # записываемой, поэтому текущая сессия работает без ошибок.
   home.activation.installPlasmaConfigs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     target="$HOME/.config"
-    marker="$target/.plasma-configs.hash"
-    expected=${lib.escapeShellArg configHash}
-
-    if [ ! -f "$marker" ] || [ "$(cat "$marker" 2>/dev/null)" != "$expected" ]; then
-      mkdir -p "$target"
-      for name in ${lib.escapeShellArgs managedConfigs}; do
-        cp -f "${plasmaConfigs}/$name" "$target/$name"
-        # Plasma пишет в эти файлы от пользователя; на всякий случай
-        # снимаем бит исполнения, если он был у исходника.
-        chmod u+rw "$target/$name"
-      done
-      echo "$expected" > "$marker"
-      echo "Настроены Plasma-конфиги из репозитория (хеш обновлён)."
-    else
-      echo "Настройки Plasma уже совпадают с репозиторием, пропускаю."
-    fi
+    mkdir -p "$target"
+    for name in ${lib.escapeShellArgs managedConfigs}; do
+      cp -f "${plasmaConfigs}/$name" "$target/$name"
+      # Снимаем бит исполнения, если он был у исходника.
+      chmod u+rw "$target/$name"
+    done
+    echo "Конфиги Plasma наложены из репозитория (${toString (builtins.length managedConfigs)} файлов)."
   '';
 }

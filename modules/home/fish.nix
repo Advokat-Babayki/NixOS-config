@@ -45,9 +45,9 @@
           set -l normal (set_color normal)
 
           # Иконки из JetBrainsMono Nerd Font (см. modules/fonts.nix)
-          set -l folder_icon ""
-          set -l git_icon ""
-          set -l lambda_icon ""
+          set -l folder_icon " "   # nf-fa-folder  U+F115
+          set -l git_icon "󰊢 "   # nf-md-git  U+F02A2
+          set -l lambda_icon "󰘧 "   # nf-md-language_lambda  U+F0627
 
           echo ""
           # Первая строка: иконка папки, путь, статус git
@@ -63,7 +63,7 @@
           if test $last_status -eq 0
               echo -n -s $pink "└─" $yellow "$lambda_icon " $normal
           else
-              echo -n -s $pink "└─" $red "" $normal
+              echo -n -s $pink "└─" $red "󰅙 " $normal   # nf-md-error  U+F0159
           end
       end
 
