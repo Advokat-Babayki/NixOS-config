@@ -32,6 +32,25 @@
   # ---- Идентификация хоста ----
   networking.hostName = "AdvokatThinkPad";
 
+  # ZFS требует hostId (модуль падает с assertion "ZFS requires networking.hostId
+  # to be set"). Встроенный дефолт из profiles/base.nix до этой конфигурации не
+  # доходит, поэтому значение нужно задать явно.
+  #
+  # ГРАБЛИ: hostid записывается в метку пула ZFS при его создании. Пул zpcachyos
+  # создан установщиком CachyOS на ЭТОМ ЖЕ ноутбуке, поэтому значение обязано
+  # совпасть с тем, что было тогда, — иначе zpool import откажет:
+  #   "the pool has a hostid which does not match the system hostid".
+  # Берём первые 8 символов /etc/machine-id (так генерирует установщик NixOS):
+  #   ed6a6bb17ab5458a831ce05533751ce4 → ed6a6bb1
+  networking.hostId = "ed6a6bb1";
+
+  # По умолчанию NixOS импортирует при загрузке ЛЮБОЙ найденный zfs-пул
+  # (forceImportRoot = true). С 26.11 дефолт станет false, и нам это нужно
+  # сейчас: старый пул CachyOS не должен подхватываться сам при загрузке.
+  # Импортируем только вручную и только read-only.
+  boot.zfs.forceImportRoot = false;
+  boot.zfs.forceImportAll = false;
+
   # ---- Платформа ----
   nixpkgs.hostPlatform = "x86_64-linux";
 

@@ -89,7 +89,16 @@
   ];
 
   # ---- Диски ----
-  # Диск CachyOS (nvme0n1p2, zfs, 949 ГБ) намеренно не задействован:
-  # данные уже перенесены, автоимпорт не выполняется.
-  boot.supportedFilesystems = [ "btrfs" "vfat" "ext4" "exfat" "ntfs" "fuseblk" ];
+  # Диск CachyOS (nvme0n1p2, zfs, 949 ГБ): поддержка ZFS включена, но пул
+  # импортируется ВРУЧНУЮ — автоимпорта нет:
+  #   sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos   # смонтировать
+  #   sudo zpool export zpcachyos                                # размонтировать
+  # readonly=on обязателен: пул старый, запись в него не нужна.
+  #
+  # В nixpkgs 26.05 достаточно "zfs" в boot.supportedFilesystems. Модуль
+  # zfs.nix сам выставляет boot.zfs.enabled (опция readOnly, задавать нельзя
+  # — будет ошибка "read-only, set multiple times") и сам подбирает
+  # boot.zfs.modulePackage под текущее ядро. Старое zfsPackages больше нет.
+  # Проверено: modulePackage = zfs 2.4.4, ядро = linux-7.2.8 — версии совпадают.
+  boot.supportedFilesystems = [ "btrfs" "vfat" "ext4" "exfat" "ntfs" "fuseblk" "zfs" ];
 }

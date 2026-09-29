@@ -17,6 +17,7 @@
 | Диск | NVMe SSD 931 GiB (`sda`) |
 | ОС | NixOS 26.05 (релиз «Yarara»), nix 2.34.8 |
 | Ядро | **7.2.8 из nixos-unstable** (не LTS 6.18 из 26.05) |
+| ZFS | модуль 2.4.4 встроен; пул `zpcachyos` (старый CachyOS) монтируется **вручную и только read-only** |
 | DE | KDE Plasma 6 на Wayland + SDDM |
 | Оболочка | fish |
 | Загрузчик | systemd-boot 260.4, Secure Boot **выключен** |
@@ -43,7 +44,7 @@ sda
 └─sda3   crypto_LUKS 8.8G   НЕ ИСПОЛЬЗУЕТСЯ
 
 /swapfile  8 GiB   внутри расшифрованного корня, монтируется как loop0
-nvme0n1p2  zfs 949G         диск CachyOS — намеренно игнорируется
+nvme0n1p2  zfs 949G         диск CachyOS — ZFS включён, монтируется вручную
 ```
 
 ### Три критичных факта о дисках
@@ -154,6 +155,22 @@ nix build … && sudo nixos-rebuild switch --flake .#thinkpad
 ⚠ `nix flake update` двигает **нестабильное ядро**. Если новая версия регрессировала —
 зафиксируй конкретный rev в `flake.lock`, а не откатывайся на LTS.
 
+### Доступ к старому диску CachyOS (ZFS)
+
+Диск `nvme0n1p2` с пулом `zpcachyos` — старая установка CachyOS, оттуда берутся
+конфиги KDE/Plasma. Модуль в системе есть, автоимпорта нет. Полный разбор
+граблей — [раздел 5.11](#511-zfs-диск-cachyos-zpcachyos).
+
+```bash
+# Смонтировать (весь пул, только чтение)
+sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos
+
+# Размонтировать и выгрузить
+cd ~ && sudo zpool export zpcachyos
+```
+
+Подробности и команды для чтения файлов — в разделе 5.11.
+
 ---
 
 ## 5. Подводные камни
@@ -202,6 +219,8 @@ interactiveShellInit = ''   # ← ошибка «unexpected '='» УКАЗЫВА
 | `pkgs.neofetch` | `pkgs.fastfetch` | удалён из nixpkgs |
 | `32bit.pvulkan`, `pkgs.i686-linux` | — | 32-бит API убран; `programs.steam` разбирается сам |
 | `pkgs.ventoy` | — | помечен небезопасным, **валит `flake check`** |
+| `zfs.enable` | `boot.zfs.enabled` | но она **readOnly**, задавать нельзя — см. #16 |
+| `zfsPackages` | — | атрибут удалён, есть `boot.zfs.modulePackage` (internal) |
 
 ### 5.4 Имена пакетов
 
@@ -348,6 +367,181 @@ cat /nix/store/*-initrd-nixos.conf     # ← какие модули грузя�
 **Правило: после любой правки дисков, LUKS, субволюмов или ядра — сначала
 распаковать initrd и посмотреть на fstab, и только потом `reboot`.**
 
+### 5.11 ZFS: диск CachyOS `zpcachyos`
+
+Старый системный диск CachyOS на `nvme0n1p2` (949 ГБ, метка `zpcachyos`,
+feature version `5000` = OpenZFS 2.2). Нужен, чтобы достать конфиги KDE/Plasma
+старой установки. Модуль ZFS в систему встроен, но пул **никогда не импортируется
+автоматически** — только вручную и только read-only.
+
+**#16. Старый API `zfs.enable` в nixpkgs 26.05 не существует.**
+
+Это самый дорогой грабль: любая документация и любой ИИ-агент по привычке напишет
+`zfs.enable = true` + `zfsPackages = …`. Обе опции приводят к отказу:
+
+```
+error: The option `zfs' does not exist. Did you mean `ids', `ec2' or `gtk'?
+```
+
+Реальные опции живут под `boot.zfs.*`. Посмотреть весь набор:
+
+```bash
+nix eval --json '.#nixosConfigurations.thinkpad.options.boot.zfs' --apply builtins.attrNames
+```
+
+**#17. `boot.zfs.enabled` и `boot.zfs.modulePackage` задавать НЕЛЬЗЯ.**
+
+`enabled` помечена `readOnly = true` и вычисляется сама: `default = inInitrd || inSystem`,
+то есть «если ZFS есть в `boot.supportedFilesystems`». `modulePackage` помечена
+`internal = true` и подбирается сама под текущее ядро. Попытка задать любую из них:
+
+```
+error: The option `boot.zfs.enabled' is read-only, but it's set multiple times.
+```
+
+**Достаточно ровно одной строки** — добавить `"zfs"` в `boot.supportedFilesystems`
+в `hosts/thinkpad/hardware.nix`. Модуль `zfs.nix` сам подхватит пакет под ядро.
+Никаких `zfsPackages`, никаких `boot.zfs.enabled`.
+
+**#18. ZFS требует `networking.hostId`, и значение нельзя выдумать.**
+
+Без него оценка конфига падает:
+
+```
+error: Failed assertions:
+- ZFS requires networking.hostId to be set
+```
+
+Встроенный дефолт из `profiles/base.nix` (`8425e349`) **не применяется** в этой
+конфигурации — проверено, `config.networking.hostId` даёт `null`. Задаём явно в
+`hosts/thinkpad/default.nix`.
+
+⚠ **Значение обязано совпадать с тем, что было при создании пула.** Hostid
+записывается в метку ZFS-пула. Пул `zpcachyos` создан установщиком CachyOS на
+**этом же ноутбуке**, поэтому в конфиг вписано `ed6a6bb1` — первые 8 символов
+`/etc/machine-id` (`ed6a6bb17ab5458a831ce05533751ce4`), так их генерирует
+установщик NixOS. Если вписать случайное значение, `zpool import` откажет:
+
+```
+cannot import 'zpcachyos': the pool has a hostid of ... which does not match the system hostid
+```
+
+⚠ **Пул `zpcachyos` НЕ принадлежит этой системе.** Его hostid известен по
+`/etc/machine-id` только потому, что CachyOS ставился на этот же ноутбук. Если
+диск приехал с другой машины — значение в конфиге нужно будет менять, и
+`zpool import` придётся делать с `-o hostid=0x<значение>`. Проверять надо через:
+
+```bash
+sudo zdb -l /dev/nvme0n1p2 | grep -i hostid
+```
+
+**#19. `boot.zfs.forceImportRoot` по умолчанию `true` — не оставляй так.**
+
+Дефолт NixOS импортирует при загрузке **любой** найденный ZFS-пул. Для пустого
+диска это удобно, для старого пула CachyOS — нет: он начнёт подхватываться сам.
+Предупреждение при сборке:
+
+```
+evaluation warning: `boot.zfs.forceImportRoot` is using the default value of `true`.
+It is highly recommended to set it to `false`, the new default from 26.11 on
+```
+
+В конфиге выставлено `boot.zfs.forceImportRoot = false` и
+`boot.zfs.forceImportAll = false`. **Не откатывай это «на дефолт»** — с 26.11
+дефолтом станет `false` именно по этой причине.
+
+**#20. Версия модуля ZFS обязана совпадать с ядром.**
+
+Ядро берётся из `nixos-unstable` (`unstablePkgs.linuxPackages_latest` → 7.2.8),
+а не из стабильного 26.05. Модуль подбирается автоматически, но проверять надо:
+
+```bash
+nix eval --raw '.#nixosConfigurations.thinkpad.config.boot.zfs.modulePackage.name'
+# → zfs-kernel-2.4.4-7.2.8
+
+nix eval --raw '.#nixosConfigurations.thinkpad.config.boot.kernelPackages.kernel.name'
+# → linux-7.2.8
+```
+
+Цифры после последнего дефиса обязаны совпадать. Если ядро обновится до версии,
+которую ZFS 2.4.4 не собирает, сборка упадёт — тогда
+`nix flake update` + пересборка. Ассерция в модуле на случай расхождения версий
+модуля и юзерспейса: *«The kernel module and the userspace tooling versions are
+not matching, this is an unsupported usecase.»*
+
+**#21. `switch` без `reboot` модуль в ядро НЕ грузит.**
+
+```bash
+sudo nixos-rebuild switch --flake .#thinkpad
+zpool version
+# The ZFS modules cannot be auto-loaded.   ← до перезагрузки
+```
+
+Это ожидаемо и безопасно: система жива, просто ZFS ещё не работает. Модуль
+попадает в ядро только при старте. **Ошибка `The ZFS modules cannot be
+auto-loaded` означает «нужен ребут», а не «сломан конфиг».** Проверять после
+перезагрузки.
+
+**Рабочий цикл доступа к старому диску:**
+
+```bash
+# 1. Посмотреть, что вообще видно
+zpool import
+
+# 2. Импорт + монтирование ВСЕГО пула рекурсивно, только на чтение.
+#    -R (--root) переопределяет корень монтирования, рекурсивно поднимает
+#    все датасеты в указанный каталог — одной командой, без обхода по
+#    датасетам через `zfs mount`.
+#    readonly=on — запрет записи на уровне ядра, пул физически не изменить.
+sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos
+
+# 3. Смотреть, что внутри
+zfs list -r zpcachyos
+ls -la /mnt/oldhome
+
+# 4. Размонтировать и выгрузить (export сам размонтирует все датасеты).
+#    Выйти из каталога первым, иначе export не сможет освободить датасет.
+cd ~
+sudo zpool export zpcachyos
+```
+
+**#22. Файлы внутри принадлежат root — агент их не прочитает.**
+
+Даже в read-only пуле права сохраняются: `~/.config` старого пользователя
+принадлежит root. Для чтения агентом нужен `sudo`, либо копирование наружу:
+
+```bash
+sudo cp -a /mnt/oldhome/home/<старый_юзер>/.config ~/oldcachyos-config/
+```
+
+Где лежат конфиги Plasma/KDE в старой системе:
+
+| Что | Путь |
+|---|---|
+| Настройки окон и эффектов KWin | `~/.config/kwinrc`, `~/.config/kwinoutputconfig.json` |
+| Панели, виджеты, Plasma | `~/.config/plasma-org.kde.plasma.desktop-appletsrc` |
+| Общие настройки KDE | `~/.config/kdeglobals`, `~/.config/ksmserverrc` |
+| Горячие клавиши | `~/.config/kglobalshortcutsrc` |
+| Dolphin | `~/.config/dolphinrc` |
+| Состояние Plasma (данные) | `~/.local/share/plasma/` |
+| Тема/значки (данные) | `~/.local/share/`, `~/.config/plasmarc` |
+
+**Внимание к пути `-R`:** он монтирует весь пул целиком, включая `usr`, `nix` и
+`var` — это сотни гигабайт имён файлов. Для чтения конфигов обычно достаточно
+одного датасета с home: сначала `zfs list -r zpcachyos`, затем точечный импорт
+`sudo zpool import -o readonly=on <пул>/root/home` + `zfs mount -o ro <датасет> <путь>`.
+
+**Отладка, если импорт не идёт:**
+
+```bash
+zpool status zpcachyos        # состояние пула
+zdb -l /dev/nvme0n1p2         # метка, hostid, feature version — работает и без ZFS в ядре
+sudo zpool import -o readonly=on -d /dev/nvme0n1p2 zpcachyos
+```
+
+`zdb` не требует работающего модуля ZFS — это userspace-утилита. Ею читается
+`hostid`, если импорт ругается на несовпадение.
+
 ---
 
 ## 6. Проверка имён пакетов
@@ -385,8 +579,10 @@ in { has_kate = ok "kate"; }'
 | Ядро из unstable | по требованию владельца; сейчас 7.2.8, стабильная даёт 6.18.54 LTS |
 | Только Plasma 6 | Niri-конфиг был в монолите, выбран отказ от него |
 | `services.xserver` **выключен** | конфликтует с Plasma 6 Wayland, тянет лишний X |
-| `unstablePkgs` только для ядра и opencode | остальное — стабильная 26.05; opencode 1.15.10 на stable против 1.18.31 на unstable |
-| zfs-диск CachyOS игнорируется | данные перенесены, автоимпорт не нужен |
+| `unstablePkgs` только для ядра, ZFS и opencode | остальное — стабильная 26.05; opencode 1.15.10 на stable против 1.18.31 на unstable. ZFS обязан совпадать с ядром |
+| zfs-диск CachyOS: поддержка есть, автоимпорта нет | монтируется вручную одной командой, только read-only. Нужен, чтобы читать старые конфиги KDE |
+| `networking.hostId = "ed6a6bb1"` | первые 8 символов `/etc/machine-id`; ZFS требует hostId, и он должен совпасть с hostid пула `zpcachyos`, иначе `zpool import` откажет |
+| `boot.zfs.forceImportRoot = false` | дефолт `true` импортировал бы старый пул при каждой загрузке; с 26.11 дефолтом станет `false` |
 | `stateVersion = "26.05"` | менять только при осознанной миграции формата |
 
 ---
@@ -418,6 +614,15 @@ systemctl is-active display-manager          # active (SDDM)
 grep background_blur ~/.config/kitty/kitty.conf   # background_blur 1
 ```
 
+Проверка ZFS (после перезагрузки, до неё модуль не загружен):
+
+```bash
+zpool version                                # без "modules cannot be auto-loaded"
+modinfo zfs | head -1                        # zfs version: 2.4.4
+lsmod | grep -E '^(zfs|spl)'                 # оба загружены
+zpool list                                  # пуст — это правильно, автоимпорта нет
+```
+
 ⚠ `systemctl is-active pipewire` в **системном** scope покажет `inactive` — это
 нормально. PipeWire в NixOS живёт как **пользовательский** сервис.
 
@@ -425,9 +630,10 @@ grep background_blur ~/.config/kitty/kitty.conf   # background_blur 1
 
 ## 10. Чего конфиг НЕ делает намеренно
 
-- Не трогает `nvme0n1p2` (диск CachyOS, zfs)
+- Не автоимпортирует zfs-пул `zpcachyos` при загрузке — монтируется вручную:
+  `sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos`
+  и размонтируется через `sudo zpool export zpcachyos`
 - Не настраивает Niri (конфиг был в монолите, отказ от него осознанный)
-- Не импортирует zfs-пулы
 - Не настраивает сканирование: пакета `printscan` нет в 26.05 (есть `cups` + `hplip`)
 - Не включает `syncthing` как **системный** сервис — он пользовательский
   (`systemctl --user enable --now syncthing`)

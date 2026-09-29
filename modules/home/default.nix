@@ -27,6 +27,7 @@
     shell = pkgs.fish;
     # wheel — sudo; video/audio — доступ к устройствам; storage — mount
     # без polkit-запросов; adbusers — adb для работы с телефоном.
+    # zfs — доступ к импортированным пулам ZFS без polkit/sudo.
     extraGroups = [
       "wheel"
       "networkmanager"
@@ -35,6 +36,7 @@
       "storage"
       "docker"
       "adbusers"
+      "zfs"
     ];
   };
 
