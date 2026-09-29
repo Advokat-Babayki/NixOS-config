@@ -55,16 +55,10 @@ let
   # прозрачными. В kde-look за тему стоит антибот (Anubis), поэтому
   # автоматическая загрузка оттуда тоже ненадёжна. assets/ — это ровно
   # те файлы, которые стояли на CachyOS. GPL-2.0+, автор LinLinXZA.
-  se7enAero = pkgs.stdenvNoCC.mkDerivation {
-    pname = "Se7enAero";
-    version = "0.3";
-    src = ./assets/aurorae-se7enaero;
-    dontUnpack = true;
-    installPhase = ''
-      mkdir -p "$out/share/aurorae/themes/Se7enAero"
-      cp -r . "$out/share/aurorae/themes/Se7enAero/"
-    '';
-  };
+  se7enAero = pkgs.runCommand "Se7enAero" { } ''
+    mkdir -p "$out/share/aurorae/themes/Se7enAero"
+    cp -r ${./assets/aurorae-se7enaero}/. "$out/share/aurorae/themes/Se7enAero/"
+  '';
 
   # ---- Look-and-feel "Main" с CachyOS ----
   # Его contents/defaults и определяли вид системы: тёмные цвета
@@ -74,7 +68,7 @@ let
   # скриншоты). Раскладка панелей задаётся plasma-org.kde.plasma.desktop-appletsrc.
   cachyosLookAndFeel = pkgs.runCommand "cachyos-look-and-feel-main" { } ''
     mkdir -p "$out/share/plasma/look-and-feel"
-    cp -r ${./assets/cachyos-lnf/Main} "$out/share/plasma/look-and-feel/"
+    cp -r ${./assets/cachyos-lnf/Main}/. "$out/share/plasma/look-and-feel/Main/"
   '';
 
   # ---- Plasma-тема Se7enAeroStyle (Aero-оформление панелей и виджетов) ----
@@ -83,7 +77,7 @@ let
   # Глобальная тема. НЕ навязываем, иначе вид уедет от CachyOS.
   se7enAeroStyle = pkgs.runCommand "Se7enAeroStyle" { } ''
     mkdir -p "$out/share/plasma/desktoptheme"
-    cp -r ${./assets/Se7enAeroStyle} "$out/share/plasma/desktoptheme/"
+    cp -r ${./assets/Se7enAeroStyle}/. "$out/share/plasma/desktoptheme/Se7enAeroStyle/"
   '';
 
   # ---- Global theme Se7enAero (полный Aero-набор) ----
@@ -92,7 +86,7 @@ let
   # было, значит применялась Main (Breeze). Ставим как запасной вариант.
   se7enAeroGlobal = pkgs.runCommand "Se7enAero-global" { } ''
     mkdir -p "$out/share/plasma/look-and-feel"
-    cp -r ${./assets/Se7enAero} "$out/share/plasma/look-and-feel/"
+    cp -r ${./assets/Se7enAero}/. "$out/share/plasma/look-and-feel/Se7enAero/"
   '';
 in
 {
