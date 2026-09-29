@@ -120,9 +120,18 @@ in
       # --- Браузеры и коммуникации ---
       firefox
       chromium
+      # Приватный браузер и Discord-клиент Vesktop. Оба есть в стабильной
+      # ветке 26.05, нестабильная не нужна.
+      librewolf
+      vesktop
       telegram-desktop
       obsidian
       keepassxc
+
+      # --- Игры ---
+      # Minecraft намеренно не закреплён: пользователь ставит сборки
+      # императивно через Prism Launcher, версии у него свои.
+      prismlauncher
 
       # --- Мультимедиа ---
       vlc
