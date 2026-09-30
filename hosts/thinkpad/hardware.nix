@@ -39,15 +39,21 @@
   boot.initrd.kernelModules = [ "btrfs" "dm_crypt" ];
   # Ставим root=/ на маппер, а не на UUID контейнера.
   #
-  # amd_pstate=active — ГЛАВНОЕ. Без него драйвер acpi-cpufreq отдаёт
-  # только три P-состояния (1.4 / 1.7 / 2.3 ГГц) и НИКОГДА не поднимается
-  # выше базовых 2.3 ГГц, хотя 3700U умеет boost до 3.9-4.0 ГГц:
-  #   scaling_max_freq = 2300000  при  cpuinfo_max_freq = 4000000
-  # Проверено до правки: под нагрузкой на 8 потоков ровно 2295 МГц.
-  # В режиме active драйвер amd_pstate берёт управление частотой и
-  # boost начинает работать. Проверка после ребута:
-  #   cat /sys/devices/system/cpu/cpufreq/scaling_driver   -> amd_pstate
-  #   cat /sys/devices/system/cpu/cpufreq/scaling_max_freq -> ~3900000
+  # amd_pstate=active здесь НЕ указываем — параметр бесполезен на этом CPU.
+  # Проверено: после его добавления scaling_driver остался acpi-cpufreq,
+  # /sys/module/amd_pstate не появился, в journal нет ни одного сообщения
+  # от amd_pstate. Причина видна в drivers/cpufreq/amd-pstate.c:
+  #   if ((boot_cpu_data.x86 == 0x17) && (boot_cpu_data.x86_model < 0x30))
+  #           return -EOPNOTSUPP;      /* pr_debug_once, не печатается */
+  # Здесь family 17h, model 0x18 (см. /proc/cpuinfo), то есть условие
+  # выполняется и драйвер не грузится НИ В ОДНОМ режиме, включая passive.
+  # Согласуется: во флагах CPU нет cppc, таблицы CPPC в
+  # /sys/firmware/acpi/tables/ нет, а ACPI отдаёт bios_limit = 2300000
+  # при cpuinfo_max_freq = 4000000 — то есть 2.3 ГГц это потолок
+  # прошивки (_CPC), governor его не поднимает. Настоящие 3.9 ГГц на этом
+  # ноуте доступны только если Lenovo добавит CPPC в BIOS.
+  # Управление профилями при acpi-cpufreq делает tuned-ppd
+  # (hosts/thinkpad/services.nix).
   #
   # mitigations=off — как в CachyOS. Без этого в /sys/.../vulnerabilities
   # видно "SMT vulnerable", retpolines и IBPB перед каждым возвратом в
@@ -64,7 +70,6 @@
   # и модуль сам добавляет "nohibernate" в cmdline. Дублировать не нужно.
   boot.kernelParams = [
     "rd.luks.uuid=2043fc2a-bcd1-4e68-91e7-91dafdd8c823"
-    "amd_pstate=active"
     "mitigations=off"
     "nowatchdog"
     "nmi_watchdog=0"

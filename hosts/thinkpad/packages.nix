@@ -211,8 +211,10 @@ in
       powershell
 
       # --- Прочее ---
+      # tuned здесь НЕ перечислен: его и так добавляет services.tuned
+      # в environment.systemPackages (hosts/thinkpad/services.nix).
+      # Дублировать нечего, а tuned-adm/tuned-ppd и так попадут в PATH.
       earlyoom
-      tuned
       syncthing
       flatpak
       fwupd

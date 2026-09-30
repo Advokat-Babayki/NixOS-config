@@ -94,7 +94,7 @@ hosts/thinkpad/
   default.nix                 imports, hostname, локаль, TZ, ЯДРО
   hardware.nix                LUKS, btrfs, субволюмы, /swapfile, systemd-boot
   packages.nix                environment.systemPackages
-  services.nix                ssh, tailscale, docker, avahi, fstrim, ananicy, tuned
+  services.nix                ssh, tailscale, docker, avahi, fstrim, ananicy, tuned-ppd
 modules/
   desktop/default.nix         Plasma 6, SDDM, bluetooth
   desktop/kde.nix             оформление Plasma с CachyOS (темы + разовый посев конфигов)
@@ -321,7 +321,7 @@ interactiveShellInit = ''   # ← ошибка «unexpected '='» УКАЗЫВА
 | `fonts.fontconfig.cache` | `fonts.fontconfig.cache32Bit` | `cache` больше нет |
 | `swapDevices.randomTruncate` | `swapDevices.randomEncryption` | переименование |
 | `services.journald.enable` | — | journald всегда включён; лимит через `extraConfig` |
-| `services.tuned.power-profiles-daemon` | `services.power-profiles-daemon` | отдельная опция верхнего уровня |
+| `services.tuned.power-profiles-daemon` | — | отдельного PPD у tuned нет, профили даёт `services.tuned.ppdSupport` — см. [5.14](#514-профили-питания-tuned-ppd-а-не-power-profiles-daemon) |
 | `programs.lutris.enable` | — | модуля нет, только пакет `lutris` |
 | `services.kdeconnect` | — | модуля нет; GUI = `kdePackages.kdeconnect-kde` |
 | `plasma6.plasmaShell` | — | вложенной опции нет |
@@ -1027,6 +1027,60 @@ find ~/.local/share/Steam -type f -links +1 -exec unlink {} +
 
 ---
 
+### 5.14 Профили питания: tuned-ppd, а не power-profiles-daemon
+
+**Коротко:** ползунок «Профиль энергопотребления» в Plasma (Системные настройки →
+Питание и батарея) говорит по D-Bus с именем `org.freedesktop.UPower.PowerProfiles`.
+На CachyOS это имя занимал **tuned-ppd** из пакета `tuned`, а в NixOS мы повторяем
+то же самое. Настройка живёт в `hosts/thinkpad/services.nix`:
+
+```nix
+services.tuned = { enable = true; ppdSupport = true; ... };
+```
+
+`ppdSupport = true` поднимает `tuned-ppd.service` (`wantedBy = ["graphical.target"]`),
+то есть у ползунка появляется и автозапуск, которого у самого PPD в nixpkgs нет.
+
+**Откуда это известно.** В `fish_history` старой системы (`/mnt/oldhome/home/…`,
+строки 13–31, февраль 2026) сначала стоял `paru -S power-profiles-daemon` +
+`systemctl enable --now power-profiles-daemon` — не помогло, и только потом
+`sudo pacman -S tuned tuned-ppd`. То есть PPD на этой машине не работал никогда.
+
+**Почему power-profiles-daemon.enable = true в NixOS не даёт ползунка:**
+
+| Причина | Проверка |
+|---|---|
+| Модуль nixpkgs ставит пакет, но **не добавляет `wantedBy`** | `systemctl is-enabled` → `linked`, в `graphical.target.wants/` симлинка нет |
+| В пакете PPD из nixpkgs **нет** udev-правила `60-power-profiles-daemon.rules` | `ls $store/lib/udev/rules.d/` → каталога нет; на Arch оно и поднимает демон по событию питания |
+| D-Bus-активация не работает | `/etc/dbus-1/system-services/` отсутствует; Plasma получает `activation request failed: unknown unit` |
+| PPD 0.30 умеет только `intel_pstate`, `amd_pstate`, ACPI `platform_profile` | строки в бинарнике `ppd_driver_{intel,amd}_pstate_probe`, `..._platform_profile_probe` |
+| `amd_pstate` ядро не грузит | CPU family 17h model 0x18 → в `amd-pstate.c` условие `x86_model < 0x30` даёт `-EOPNOTSUPP` (сообщение `pr_debug_once`, в journal его **нет**) |
+| ACPI platform_profile отсутствует | `/sys/firmware/acpi/platform_profile` нет, хотя `CONFIG_ACPI_PLATFORM_PROFILE=y` и `thinkpad_acpi` загружен |
+
+Плюс модуль `services.tuned` содержит **assertion**: `services.power-profiles-daemon.enable`
+должен быть `false`, иначе сборка упадёт. Поэтому PPD в конфиге не упоминается.
+
+**Профили свои, а не стоковые tuned.** Стоковые `powersave` / `balanced` /
+`throughput-performance` работают через `energy_performance_preference` (EPP), а его на
+`acpi-cpufreq` не существует — профили процилировались бы в никуда. Свои профили
+(`services.tuned.profiles`) пишут `governor`, а синтаксис `governor=a|b` у tuned означает
+«взять первый доступный»; здесь доступны только `performance` и `schedutil`.
+
+**Потолок 2.3 ГГц не лечится настройкой.** `scaling_max_freq = 2300000` при
+`cpuinfo_max_freq = 4000000` — это ACPI-`_CPC` прошивки (BIOS `R11ET50P 1.30`), governor
+выше не прыгает. Настоящие 3.9 ГГц появятся только если Lenovo добавит CPPC в BIOS.
+
+Проверка (после сборки):
+
+```bash
+systemctl status tuned tuned-ppd          # оба active
+tuned-adm active                          # имя применённого профиля tuned
+powerprofilesctl get                      # тоже работает: имя D-Bus общее
+cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
+```
+
+---
+
 ## 6. Проверка имён пакетов
 
 Не угадывай имена — проверяй. `NIX_PATH` указывает на 26.05, работает оффлайн:
@@ -1165,6 +1219,12 @@ ls ~/.local/share/plasma/look-and-feel/ | grep -E '^[0-9a-f]{32}-' && echo "БА
 # Хоткеи и обои
 wc -l ~/.config/kglobalshortcutsrc                        # ~290
 grep Image ~/.config/plasma-org.kde.plasma.desktop-appletsrc
+
+# Профиль питания: tuned-ppd держит D-Bus-имя PPD, ползунок живой
+systemctl is-active tuned tuned-ppd                       # active active
+tuned-adm active
+powerprofilesctl get                                      # power-saver|balanced|performance
+cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
 ```
 
 ### Проверка переноса данных
