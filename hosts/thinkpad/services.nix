@@ -74,6 +74,13 @@
   # energy_performance_preference (EPP), которого на acpi-cpufreq нет, и
   # процилировались бы в никуда. governor= с "|" означает "взять первый
   # доступный": на этой машине доступны только performance и schedutil.
+  #
+  # Профиля thinkpad-battery отдельный от thinkpad-powersave не из вкуса,
+  # а из требования tuned: маппинг PPD->tuned должен быть инъективным
+  # (tuned/ppd/config.py, проверка "Duplicate profile mapping"), то есть
+  # один и тот же профиль tuned нельзя отдать двум PPD-профилям. А так как
+  # на батарее "Сбалансированный" маппится на экономию, а сам PPD-профиль
+  # "power-saver" там же остаётся, им нужны два разных имени.
   services.tuned = {
     enable = true;
     # tuned-ppd: владеет именем org.freedesktop.UPower.PowerProfiles.
@@ -90,11 +97,15 @@
         performance = "thinkpad-performance";
       };
       # Профиль для "Сбалансированный" на батарее.
-      battery.balanced = "thinkpad-powersave";
+      battery.balanced = "thinkpad-battery";
     };
 
     profiles = {
       thinkpad-powersave = {
+        cpu.governor = "powersave|schedutil";
+        cpu.boost = 0;
+      };
+      thinkpad-battery = {
         cpu.governor = "powersave|schedutil";
         cpu.boost = 0;
       };
