@@ -16,8 +16,8 @@
     ./alacritty.nix
     # Пользовательские службы: syncthing.
     ./sync.nix
-    # Голосовой ввод: faster-whisper + вставка текста по Ctrl+Alt+Z.
-    ./voice-typing.nix
+    # Голосовой ввод: Speech Note (Flatpak из Flathub).
+    ./speech-note.nix
     # Глобальный промпт opencode.
     ./opencode.nix
     # Оформление и поведение Plasma, перенесённые с CachyOS.
