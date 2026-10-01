@@ -153,11 +153,14 @@ in
   # 1. Ровно в одну секунду уходят только уведомления, где таймаут
   # задаёт сам клиент, — например, голосовой ввод (modules/home/
   # voice-typing.nix, там стоит --expire-time=1000).
-  # Путь задаём явно: у скрипта активации Home Manager в PATH есть
-  # минимум, и kwriteconfig6 в нём не находится — вызов кончится
-  # "command not found" и уронит весь home-manager.service.
+  # Путь задаём явно и именно к kwriteconfig6: у скрипта активации
+  # Home Manager в PATH есть минимум, и kwriteconfig6 в нём не находится
+  # — вызов кончится "command not found" и уронит home-manager.service.
+  # Имя программы указываем через getExe', потому что у пакета kconfig
+  # нет meta.mainProgram, и обычный getExe додумает бинарник "kconfig",
+  # которого в пакете нет.
   home.activation.plasmaNotificationTimeout = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${lib.getExe pkgs.kdePackages.kconfig} --file "$HOME/.config/plasmanotifyrc" \
+    ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
       --group General --key popupDuration 1
   '';
 }

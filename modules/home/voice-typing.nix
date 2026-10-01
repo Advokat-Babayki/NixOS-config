@@ -442,7 +442,11 @@ in
       # следующему запусту занять адрес. Путь сокета у ydotoold по
       # умолчанию — $XDG_RUNTIME_DIR/.ydotool_socket, а %t в systemd
       # подставляет именно этот каталог.
-      ExecStartPre = "rm -f %t/.ydotool_socket";
+      #
+      # rm берём по абсолютному пути: у пользовательского systemd-юнита
+      # в PATH есть минимум, и на голое "rm" он падает с 203/EXEC, не
+      # дав запуститься даже ExecStart.
+      ExecStartPre = "${pkgs.coreutils}/bin/rm -f %t/.ydotool_socket";
       ExecStart = "${pkgs.ydotool}/bin/ydotoold --socket-perm=0600";
       Restart = "on-failure";
       RestartSec = 1;
