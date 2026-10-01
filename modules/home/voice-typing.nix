@@ -479,6 +479,12 @@ in
     "writeBoundary"
     "installPlasmaConfigs"
   ] ''
+    # Абсолютные пути: у скрипта активации Home Manager в PATH есть
+    # минимум, и ни kwriteconfig6, ни qdbus в нём не находятся. Без
+    # этого home-manager.service падает с "command not found".
+    kwriteconfig="${pkgs.kdePackages.kconfig}/bin/kwriteconfig6"
+    qdbus="${pkgs.kdePackages.qttools}/bin/qdbus"
+
     shortcuts="$HOME/.config/kglobalshortcutsrc"
 
     if [[ ! -e $shortcuts ]]; then
@@ -486,12 +492,12 @@ in
     elif grep -q '^\[voice-typing.desktop\]' "$shortcuts"; then
       echo "Горячая клавиша голосового ввода уже настроена, не трогаем."
     else
-      kwriteconfig6 --file "$shortcuts" --group voice-typing.desktop --key _k_friendly_name "Голосовой ввод"
-      kwriteconfig6 --file "$shortcuts" --group voice-typing.desktop --key _launch "Ctrl+Alt+Z,Ctrl+Alt+Z,Голосовой ввод"
+      "$kwriteconfig" --file "$shortcuts" --group voice-typing.desktop --key _k_friendly_name "Голосовой ввод"
+      "$kwriteconfig" --file "$shortcuts" --group voice-typing.desktop --key _launch "Ctrl+Alt+Z,Ctrl+Alt+Z,Голосовой ввод"
       echo "Горячая клавиша Ctrl+Alt+Z добавлена."
     fi
 
     # KWin держит раскладку в памяти, а не перечитывает файл на лету.
-    qdbus org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+    "$qdbus" org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1 || true
   '';
 }
