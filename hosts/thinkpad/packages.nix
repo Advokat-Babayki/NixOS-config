@@ -1,4 +1,6 @@
-# Пакеты уровня системы.
+# ЗОНА ЧЕЛОВЕКА №1: пакеты уровня системы. Этот файл правится руками,
+# всё остальное в репозитории — агентами. Личные пакеты — в
+# modules/home/packages.nix.
 #
 # Правила именования, проверенные против nixpkgs 26.05:
 #   - KDE-приложения лежат в pkgs.kdePackages.*, а не в pkgs.*.
@@ -128,11 +130,6 @@ in
       obsidian
       keepassxc
 
-      # --- Игры ---
-      # Minecraft намеренно не закреплён: пользователь ставит сборки
-      # императивно через Prism Launcher, версии у него свои.
-      prismlauncher
-
       # --- Мультимедиа ---
       vlc
       mpv
@@ -172,7 +169,7 @@ in
 
       # --- Мобильные устройства ---
       # CLI-утилиты kdeconnect в 26.05 нет: функциональность даёт модуль
-      # hardware.bluetooth + kdePackages.kdeconnect-kde (см. services.nix).
+      # hardware.bluetooth + kdePackages.kdeconnect-kde (см. packages.nix выше).
       jmtpfs
       android-tools
       scrcpy
@@ -186,11 +183,13 @@ in
 
       # --- Дисплей и ввод ---
       brightnessctl
-      playerctl
       wlr-randr
       input-remapper
 
       # --- Игры ---
+      # playerctl для медиаклавиш ThinkPad: он уже в разделе «Мультимедиа».
+      # Minecraft намеренно не закреплён: сборки ставятся императивно через
+      # Prism Launcher, версии свои.
       lutris
       prismlauncher
       steam
@@ -212,8 +211,7 @@ in
 
       # --- Прочее ---
       # tuned здесь НЕ перечислен: его и так добавляет services.tuned
-      # в environment.systemPackages (hosts/thinkpad/services.nix).
-      # Дублировать нечего, а tuned-adm/tuned-ppd и так попадут в PATH.
+      # (hosts/thinkpad/tuned.nix), вместе с tuned-adm и tuned-ppd в PATH.
       earlyoom
       syncthing
       flatpak

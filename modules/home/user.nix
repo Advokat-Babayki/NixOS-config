@@ -1,4 +1,6 @@
-# Конфигурация пользователя advokat_babayki под управлением Home Manager.
+# Домашний каталог пользователя под управлением Home Manager.
+#
+# Точка входа для всего, что живёт в ~/.config и ~/.local.
 
 {
   lib,
@@ -10,6 +12,7 @@
 
 {
   imports = [
+    ./packages.nix
     ./git.nix
     ./fish.nix
     ./kitty.nix
@@ -21,7 +24,7 @@
     # Глобальный промпт opencode.
     ./opencode.nix
     # Оформление и поведение Plasma, перенесённые с CachyOS.
-    ../desktop/kde.nix
+    ../desktop/plasma
   ];
 
   home.username = "advokat_babayki";
@@ -29,10 +32,9 @@
   # Версия формата конфигов. Ставится один раз, потом не меняется.
   home.stateVersion = "26.05";
 
-  # ---- Локаль и тема ----
-  # home.locale не существует в Home Manager: локаль задаётся
-  # системными опциями i18n.* (hosts/thinkpad/default.nix).
-  # Здесь только переменные окружения пользователя.
+  # Локаль задаётся системными опциями i18n.* (hosts/thinkpad/locale.nix):
+  # home.locale у Home Manager не существует. Здесь только переменные
+  # окружения пользователя.
   home.sessionVariables = {
     EDITOR = "nvim";
     VISUAL = "nvim";
@@ -40,11 +42,4 @@
     QT_QPA_PLATFORMTHEME = "breeze";
     GTK_THEME = "breeze";
   };
-
-  # ---- Пакеты, доступные только пользователю ----
-  # Системные остаются в hosts/thinkpad/packages.nix. Сюда — только то,
-  # что нужно лично тебе, а не всей системе.
-  home.packages = [
-    unstablePkgs.opencode
-  ];
 }

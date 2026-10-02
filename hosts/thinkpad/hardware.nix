@@ -1,5 +1,6 @@
-# Аппаратная конфигурация ThinkPad (Ryzen 7 3700U / Radeon Vega Mobile).
-# Основа — рабочий /etc/fstab, созданный установщиком NixOS 26.05.
+# Аппаратная конфигурация ThinkPad (Ryzen 7 3700U / Radeon Vega Mobile):
+# загрузчик, LUKS, btrfs, своп, параметры ядра. Основа — рабочий /etc/fstab
+# от установщика NixOS 26.05. Выбор самого ядра — в kernel.nix.
 #
 # Раскладка дисков (lsblk):
 #   sda1  vfat        1G    /boot          UUID 35DD-6A9C
@@ -53,7 +54,7 @@
   # прошивки (_CPC), governor его не поднимает. Настоящие 3.9 ГГц на этом
   # ноуте доступны только если Lenovo добавит CPPC в BIOS.
   # Управление профилями при acpi-cpufreq делает tuned-ppd
-  # (hosts/thinkpad/services.nix).
+  # (hosts/thinkpad/tuned.nix).
   #
   # mitigations=off — как в CachyOS. Без этого в /sys/.../vulnerabilities
   # видно "SMT vulnerable", retpolines и IBPB перед каждым возвратом в
