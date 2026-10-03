@@ -33,6 +33,7 @@
     ./services.nix
 
     ../../modules/desktop
+    ../../modules/desktop/sddm
     ../../modules/hardware
     ../../modules/audio.nix
     ../../modules/memory.nix
