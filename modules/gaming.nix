@@ -24,6 +24,39 @@
   # ---- GameMode: автоматическая оптимизация CPU/GPU при запуске игры ----
   programs.gamemode.enable = true;
 
+  # ---- nix-ld: запуск бинарников, собранных под обычный Linux ----
+  # Prism Launcher скачивает готовую Джаву от Mojang, а игра при старте
+  # распаковывает нативные библиотеки LWJGL. И то и другое собрано под
+  # glibc с загрузчиком /lib64/ld-linux-x86-64.so.2, которого в NixOS нет:
+  # без nix-ld они падают с кодом 127 (см. stub-ld). nix-ld подставляет
+  # настоящий ld.so и набор библиотек из nixpkgs.
+  programs.nix-ld = {
+    enable = true;
+
+    # LWJGL, GLFW и OpenAL подгружают X11, GL, шрифты и звук через dlopen.
+    # Список дополняет библиотеки из модуля nixpkgs, а не заменяет их.
+    libraries = with pkgs; [
+      libx11
+      libxext
+      libxcursor
+      libxrandr
+      libxi
+      libxrender
+      libxtst
+      libxxf86vm
+      libglvnd
+      freetype
+      fontconfig
+      alsa-lib
+      udev
+    ];
+  };
+
+  # NIX_LD и NIX_LD_LIBRARY_PATH модуль nixpkgs сам кладёт в
+  # environment.sessionVariables, а те попадают в /etc/pam/environment,
+  # который читает pam_env в сессии Plasma — переменные видит всё,
+  # запущенное из графической сессии, включая Prism Launcher.
+
   # ---- Lutris: запуск Windows-игр ----
   # В nixpkgs 26.05 нет модуля programs.lutris — только пакет lutris
   # в packages.nix. Менеджер префиксов работает сам по себе.
