@@ -88,8 +88,8 @@ in
       nmap
       tcpdump
       netcat
-      tailscale
-      openssh
+      # tailscale и openssh дают services.tailscale/services.openssh
+      # (тот же outPath) — явные копии убраны.
       iperf3
 
       # --- Сеть: утилиты для диагностики ---
@@ -209,11 +209,11 @@ in
       # --- Прочее ---
       # tuned здесь НЕ перечислен: его и так добавляет services.tuned
       # (hosts/thinkpad/tuned.nix), вместе с tuned-adm и tuned-ppd в PATH.
-      earlyoom
+      # earlyoom и docker дают services.earlyoom/virtualisation.docker
+      # (тот же outPath) — явные копии убраны.
       syncthing
       flatpak
       fwupd
-      docker
       _7zz
       unrar
       unzip
