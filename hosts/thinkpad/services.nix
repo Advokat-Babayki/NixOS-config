@@ -56,6 +56,10 @@
     rulesProvider = pkgs.ananicy-rules-cachyos;
   };
 
+  # ---- Flatpak: нужен Speech Note (ставится через flatpak --user,
+  # см. modules/home/speech-note.nix) ----
+  services.flatpak.enable = true;
+
   # Синхронизация файлов (syncthing) намеренно не здесь: это
   # пользовательский сервис, он описан в modules/home/sync.nix.
   # Синхронизацию времени обслуживает systemd-timesyncd, он включён
