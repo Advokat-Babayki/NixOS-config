@@ -58,6 +58,8 @@
   # Заменяет ufw из CachyOS. Открыты только порты, нужные службам
   # из hosts/thinkpad/services.nix (ssh 22, tailscale 41641).
   networking.firewall.enable = true;
-  networking.firewall.allowedTCPPorts = [ 22 60000 60001 ]; # Steam Remote Play
+  # 22 открывает services.openssh.openFirewall, 27036/27037 —
+  # programs.steam с remotePlay.openFirewall. Явный список пуст.
+  networking.firewall.allowedTCPPorts = [ ];
   networking.firewall.allowedUDPPorts = [ 41641 ]; # Tailscale
 }
