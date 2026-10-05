@@ -24,6 +24,7 @@
           opencode = unstableFull.opencode;
           linuxPackages_latest = unstableFull.linuxPackages_latest;
         };
+        opencode = final.unstable.opencode;
       })
   ];
 }
