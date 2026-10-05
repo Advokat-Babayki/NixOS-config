@@ -114,7 +114,6 @@ in
 
       # --- Nix ---
       nix-output-monitor
-      nix-direnv
       nix-update
       nvd
       cachix
