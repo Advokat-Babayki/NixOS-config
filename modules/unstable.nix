@@ -22,9 +22,11 @@
       {
         unstable = {
           opencode = unstableFull.opencode;
+          throne = unstableFull.throne;
           linuxPackages_latest = unstableFull.linuxPackages_latest;
         };
         opencode = final.unstable.opencode;
+        throne = final.unstable.throne;
       })
   ];
 }

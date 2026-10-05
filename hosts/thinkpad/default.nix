@@ -39,6 +39,7 @@
     ../../modules/memory.nix
     ../../modules/networking.nix
     ../../modules/proxy.nix
+    ../../modules/throne.nix
     ../../modules/security.nix
     ../../modules/gaming.nix
     ../../modules/fonts.nix
