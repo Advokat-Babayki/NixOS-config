@@ -24,18 +24,17 @@
     # Нужен syncthing (home/sync.nix): синхронизация стартует сразу после
     # загрузки, а не после логина в Plasma.
     linger = true;
-    # wheel — sudo; video/audio — устройства; storage — mount без
-    # polkit-запросов; adbusers — adb для телефона; zfs — импорт пулов
-    # ZFS без sudo.
+    # wheel — sudo; video/audio — устройства; networkmanager — сеть;
+    # docker — контейнеры без sudo; dialout — serial для ESP.
+    # adbusers нет: programs.adb удалён из nixpkgs, adb идёт через
+    # uaccess (android-tools уже в системе).
     extraGroups = [
       "wheel"
       "networkmanager"
       "video"
       "audio"
-      "storage"
       "docker"
-      "adbusers"
-      "zfs"
+      "dialout"
     ];
   };
 
