@@ -191,7 +191,8 @@ in
       # Prism Launcher, версии свои.
       lutris
       prismlauncher
-      steam
+      # steam ставит programs.steam из modules/gaming.nix: явный пакет
+      # убран, остался модульный (другой дрив той же версии).
       mangohud
       goverlay
       gamescope
