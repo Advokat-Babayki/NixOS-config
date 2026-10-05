@@ -160,15 +160,12 @@ in
 
       # --- KDE: интеграции ---
       kde.bluedevil
-      kde.kdeconnect-kde
       kde.xdg-desktop-portal-kde
       kde.powerdevil
       kde.okular
       kde.krdp
 
       # --- Мобильные устройства ---
-      # CLI-утилиты kdeconnect в 26.05 нет: функциональность даёт модуль
-      # hardware.bluetooth + kdePackages.kdeconnect-kde (см. packages.nix выше).
       jmtpfs
       android-tools
       scrcpy

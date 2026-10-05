@@ -27,11 +27,8 @@
     powerOnBoot = true;
   };
 
-  # ---- KdeConnect: интеграция с телефоном ----
-  # В 26.05 отдельного пакета pkgs.kdeconnect нет: CLI-часть встроена
-  # в модуль hardware.bluetooth, GUI-часть это kdePackages.kdeconnect-kde,
-  # который подключается через kdePackages в packages.nix. Отдельной
-  # опции services.kdeconnect в nixpkgs 26.05 не существует.
+  # ---- KdeConnect: не ставится (связь с телефоном — через bluetooth,
+  # jmtpfs, scrcpy). programs.kdeconnect не включается.
 
   # ---- Автозапуск и обновления ----
   # Plasma обновляет себя через packagekit; без него пользователь должен
