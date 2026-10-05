@@ -193,7 +193,8 @@ in
       # (тот же outPath) — явные копии убраны.
       syncthing
       flatpak
-      fwupd
+      # fwupd даёт services.fwupd (включает plasma6-модуль, тот же
+      # outPath) — явная копия убрана.
       _7zz
       unrar
       unzip
