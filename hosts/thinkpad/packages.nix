@@ -158,9 +158,9 @@ in
       # Принтера нет: cups/hplip удалены, services.printing выключена.
 
       # --- Дисплей и ввод ---
+      # input-remapper не нужен, служба не включается.
       brightnessctl
       wlr-randr
-      input-remapper
 
       # --- Игры ---
       # playerctl для медиаклавиш ThinkPad: он уже в разделе «Мультимедиа».
