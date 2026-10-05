@@ -81,7 +81,8 @@ in
       # --- Сеть ---
       iproute2
       iputils
-      bind
+      # bind (named) убран: services.bind выключен, для диагностики
+      # хватает dnsutils (dig/host).
       dnsutils
       mtr
       nmap
