@@ -47,8 +47,14 @@
   services.fstrim.enable = true;
   services.fstrim.interval = "daily";
 
-  # ---- Приоритеты процессов (заменяет ananicy-cpp.service) ----
-  services.ananicy.enable = true;
+  # ---- Приоритеты процессов ----
+  # Демон — ananicy-cpp с правилами ananicy-rules-cachyos. Модуль
+  # называет юнит ananicy-cpp, когда задан этот пакет.
+  services.ananicy = {
+    enable = true;
+    package = pkgs.ananicy-cpp;
+    rulesProvider = pkgs.ananicy-rules-cachyos;
+  };
 
   # Синхронизация файлов (syncthing) намеренно не здесь: это
   # пользовательский сервис, он описан в modules/home/sync.nix.
