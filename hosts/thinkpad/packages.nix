@@ -155,10 +155,7 @@ in
       obexftp
 
       # --- Печать и сканирование ---
-      # printscan в 26.05 отсутствует; сканирование подключается через
-      # services.printing и пакет simple-scan при необходимости.
-      cups
-      hplip
+      # Принтера нет: cups/hplip удалены, services.printing выключена.
 
       # --- Дисплей и ввод ---
       brightnessctl
