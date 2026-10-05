@@ -11,7 +11,6 @@
   lib,
   config,
   pkgs,
-  unstablePkgs,
   ...
 }:
 
@@ -24,7 +23,6 @@
     # Не перезаписывать существующие файлы молча: при конфликте Nix
     # оставит файл с суффиксом .hm-backup.
     backupFileExtension = "hm-backup";
-    extraSpecialArgs = { inherit unstablePkgs; };
     users.advokat_babayki = import ./user.nix;
   };
 }

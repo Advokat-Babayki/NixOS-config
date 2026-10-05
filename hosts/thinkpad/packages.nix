@@ -16,7 +16,6 @@
 
 {
   pkgs,
-  unstablePkgs,
   lib,
   ...
 }:
@@ -224,6 +223,6 @@ in
     ]
     ++ [
       # Из нестабильной ветки: свежие коммиты, нужны для актуальных фич.
-      unstablePkgs.opencode
+      pkgs.unstable.opencode
     ];
 }

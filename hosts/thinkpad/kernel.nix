@@ -7,7 +7,6 @@
   lib,
   config,
   pkgs,
-  unstablePkgs,
   ...
 }:
 
@@ -19,5 +18,5 @@
   # берёт его только отсюда, вместе с модулями и initrd. Указание на
   # nixos-unstable безопасно: ядро собирает весь свой набор зависимостей
   # сам, пользовательское окружение остаётся 26.05.
-  boot.kernelPackages = unstablePkgs.linuxPackages_latest;
+  boot.kernelPackages = pkgs.unstable.linuxPackages_latest;
 }

@@ -7,7 +7,6 @@
   lib,
   config,
   pkgs,
-  unstablePkgs,
   ...
 }:
 
@@ -15,6 +14,6 @@
   home.packages = [
     # opencode берётся из nixpkgs-unstable: стабильная 26.05 отдаёт
     # 1.15.10, unstable — 1.18.31.
-    unstablePkgs.opencode
+    pkgs.unstable.opencode
   ];
 }

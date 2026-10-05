@@ -17,7 +17,6 @@
   lib,
   config,
   pkgs,
-  unstablePkgs,
   ...
 }:
 
@@ -35,6 +34,7 @@
     ../../modules/desktop
     ../../modules/desktop/sddm
     ../../modules/hardware
+    ../../modules/unstable.nix
     ../../modules/audio.nix
     ../../modules/memory.nix
     ../../modules/networking.nix

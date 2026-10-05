@@ -12,7 +12,6 @@
     { self, nixpkgs, nixpkgs-unstable, home-manager, ... }:
     let
       system = "x86_64-linux";
-      unstablePkgs = nixpkgs-unstable.legacyPackages.${system};
     in
     {
       nixosConfigurations.thinkpad = nixpkgs.lib.nixosSystem {
@@ -21,7 +20,7 @@
           ./hosts/thinkpad
           home-manager.nixosModules.home-manager
         ];
-        specialArgs = { inherit unstablePkgs; };
+        specialArgs = { inherit nixpkgs-unstable; };
       };
     };
 }
