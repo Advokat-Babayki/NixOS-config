@@ -28,7 +28,9 @@ in
     with pkgs;
     [
       # --- Оболочки и редакторы ---
-      fish
+      # fish, git, kitty, alacritty дают programs.fish (системный и HM)
+      # и HM-модули git/kitty/alacritty (тот же outPath) — явные копии
+      # убраны. Терминалы без своих HM-модулей остались ниже.
       neovim
       micro
       vim
@@ -37,8 +39,6 @@ in
       yazi
 
       # --- Терминалы ---
-      alacritty
-      kitty
       kde.konsole
 
       # --- Системные утилиты ---
@@ -60,7 +60,6 @@ in
       man
       less
       gawk
-      git
       gh
       git-lfs
       lazygit
