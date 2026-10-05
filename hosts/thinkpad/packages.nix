@@ -39,7 +39,9 @@ in
       yazi
 
       # --- Терминалы ---
-      kde.konsole
+      # konsole, как и KDE-пакеты ниже, ставит services.desktopManager.plasma6
+      # (тот же outPath) — явные копии убраны. Без своего модуля остались
+      # только filelight, partitionmanager, kcalc.
 
       # --- Системные утилиты ---
       btop
@@ -133,8 +135,6 @@ in
       mpv
       haruna
       krita
-      kde.gwenview
-      kde.spectacle
       pavucontrol
       playerctl
 
@@ -142,27 +142,11 @@ in
       libreoffice-fresh
 
       # --- Файлы и диски (KDE) ---
-      kde.dolphin
-      kde.ark
       kde.filelight
       kde.partitionmanager
-      kde.kate
       kde.kcalc
 
-      # --- KDE: настройка системы ---
-      kde.systemsettings
-      kde.kwin
-      kde.kinfocenter
-      kde.khelpcenter
-      kde.kwalletmanager
-      kde.kwallet
-
-      # --- KDE: интеграции ---
-      kde.bluedevil
-      kde.xdg-desktop-portal-kde
-      kde.powerdevil
-      kde.okular
-      kde.krdp
+      # --- KDE: настройка системы и интеграции — всё из plasma6-модуля ---
 
       # --- Мобильные устройства ---
       jmtpfs
