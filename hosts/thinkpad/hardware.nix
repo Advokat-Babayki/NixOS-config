@@ -98,13 +98,11 @@
   # Раскладка по сжатию (1 ГБ на поток) по умолчанию 1. В 26.05 есть
   # опция btrfs compression-threshold, но трогать её не нужно.
   #
-  # nodatacow на /nix. Магазин /nix и так read-only (nosuid,nodev,ro),
-  # контрольные суммы CoW там бесполезны: они только тратят CPU на
-  # пересчёт и загрязняют кэш метаданных. Именно так настроен /nix
-  # в установщике NixOS, если выбран btrfs без шифрования поверх.
-  # ВАЖНО: nodatacow несовместим со сжатием и с шифрованием
-  # подфайла. Ошибка монтирования — "cannot set compression and
-  # nodatacow". Поэтому /nix монтируется БЕЗ compress.
+  # /nix без отдельных опций сжатия/CoW: по `man 5 btrfs` такие опции
+  # действуют на всю ФС от первого смонтированного subvolume — здесь это
+  # compress=zstd:3 с корня (проверено: живой /nix смонтирован с compress
+  # и без nodatacow). Стору сжатие и чексуммы на пользу: он read-only
+  # и верифицируется по хешам.
   #
   # discard (async) вместо fstrim-таймера: на btrfs async discard
   # не блокирует пути записи, в отличие от fstrim раз в неделю.
@@ -132,14 +130,12 @@
 
   # x-initrd.mount NixOS подставляет для /nix сам — в options его указывать
   # не нужно, иначе в fstab он дублируется.
-  # nodatacow и compress вместе btrfs НЕ принимает (см. выше).
   fileSystems."/nix" = {
     device = "/dev/mapper/luks-2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
     fsType = "btrfs";
     options = [
       "subvol=nix"
       "noatime"
-      "nodatacow"
     ];
   };
 
