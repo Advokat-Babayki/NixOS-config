@@ -42,7 +42,7 @@
     ../../modules/security.nix
     ../../modules/apps/gaming.nix
     ../../modules/apps/fish.nix
-    ../../modules/home/sync.nix
+    ../../modules/apps/syncthing.nix
     ../../modules/fonts.nix
     ../../modules/home
   ];

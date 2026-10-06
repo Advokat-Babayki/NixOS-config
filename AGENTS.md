@@ -21,7 +21,7 @@
 | fish (система + shell + HM) | `modules/apps/fish.nix` |
 | git, kitty, alacritty (HM) | `modules/home/{git,kitty,alacritty}.nix` |
 | opencode (пакет + xdg-конфиг) | `modules/home/opencode.nix` |
-| syncthing (системный пакет + user-юнит) | `modules/home/sync.nix` (модуль системный, импорт из `hosts/thinkpad/default.nix`) |
+| syncthing (системный пакет + user-юнит) | `modules/apps/syncthing.nix` |
 | Speech Note (ручной flatpak) | `modules/home/speech-note.nix` |
 | Учётка, группы | `modules/home/account.nix` |
 | openssh, tailscale, docker, avahi, fstrim, ananicy-cpp, flatpak, journald | `hosts/thinkpad/services.nix` |
@@ -48,9 +48,8 @@
 | Пакет из unstable | В `modules/unstable.nix`: поле в `unstable = {...}` + подмена `имя = final.unstable.имя`. Ядро — только через `pkgs.unstable.linuxPackages_latest`, глобальный `linuxPackages_latest` не подменять |
 | Файл, который Plasma пишет сама | `modules/desktop/plasma/assets/` |
 
-Исключения: `modules/home/sync.nix` лежит в `home/`, но это системный
-модуль (импорт из `hosts/thinkpad/default.nix`); `modules/desktop/plasma/`
-наоборот — пользовательский (импорт из `modules/home/user.nix`).
+Исключения: `modules/desktop/plasma/` — пользовательский модуль, хотя
+лежит в desktop (импорт из `modules/home/user.nix`).
 Вендорная копия (`apps/throne/upstream-module.nix`) правится только
 синхронизацией с upstream, ручных правок в ней нет.
 

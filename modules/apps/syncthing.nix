@@ -63,7 +63,7 @@
     };
 
     # Автозапуск вместе с пользовательской сессией. Дополнительно
-    # включён linger (modules/home/default.nix), чтобы сервис поднялся
+    # включён linger (modules/home/account.nix), чтобы сервис поднялся
     # ещё до входа в Plasma.
     Install.WantedBy = [ "default.target" ];
   };
