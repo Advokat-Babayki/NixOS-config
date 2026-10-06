@@ -41,7 +41,7 @@
     ../../modules/proxy.nix
     ../../modules/throne.nix
     ../../modules/security.nix
-    ../../modules/gaming.nix
+    ../../modules/apps/gaming.nix
     ../../modules/fonts.nix
     ../../modules/home
   ];
