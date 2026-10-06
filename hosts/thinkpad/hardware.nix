@@ -56,12 +56,8 @@
   # Управление профилями при acpi-cpufreq делает tuned-ppd
   # (hosts/thinkpad/tuned.nix).
   #
-  # mitigations=off — как в CachyOS. Без этого в /sys/.../vulnerabilities
-  # видно "SMT vulnerable", retpolines и IBPB перед каждым возвратом в
-  # userspace: на Zen 2 это 5-15% однопоточной производительности.
-  # Цена — Spectre/Meltdown больше не глушатся. Существующие в nixpkgs
-  # mitigations=off патчи (kvm, spectre) с этой опцией несовместимы —
-  # они не включаются, ошибок не будет.
+  # Митигации спекулятивного исполнения включены (дефолт ядра):
+  # mitigations=off убран решением владельца.
   #
   # nowatchdog / nmi_watchdog=0 — убирают из periodic-таймеров две
   # задачи, которые на ноутбуке с включённым ACPI дают постоянные
@@ -71,7 +67,6 @@
   # и модуль сам добавляет "nohibernate" в cmdline. Дублировать не нужно.
   boot.kernelParams = [
     "rd.luks.uuid=2043fc2a-bcd1-4e68-91e7-91dafdd8c823"
-    "mitigations=off"
     "nowatchdog"
     "nmi_watchdog=0"
   ];
