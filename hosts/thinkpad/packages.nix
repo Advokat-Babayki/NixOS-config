@@ -1,6 +1,5 @@
-# ЗОНА ЧЕЛОВЕКА №1: пакеты уровня системы. Этот файл правится руками,
-# всё остальное в репозитории — агентами. Личные пакеты — в
-# modules/home/packages.nix.
+# Системные пакеты. Программы с настройками живут в modules/apps/ и
+# modules/home/ — здесь только мелкие утилиты без настроек.
 #
 # Правила именования, проверенные против nixpkgs 26.05:
 #   - KDE-приложения лежат в pkgs.kdePackages.*, а не в pkgs.*.
@@ -10,9 +9,6 @@
 #     android->android-tools, claude->claude-code, umu->umu-launcher,
 #     kexec->kexec-tools, wlr->wlr-randr, bcache->bcache-tools.
 #   - pkgs.attr, pkgs.xorg, pkgs.nixos — атрибуты верхнего уровня, не пакеты.
-#
-# opencode берётся из nixpkgs-unstable: стабильная ветка отдаёт 1.15.10,
-# unstable — 1.18.31. Всё остальное — из стабильной 26.05.
 
 {
   pkgs,
