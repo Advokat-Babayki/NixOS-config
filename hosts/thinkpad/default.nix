@@ -43,6 +43,7 @@
     ../../modules/security.nix
     ../../modules/apps/gaming.nix
     ../../modules/apps/fish.nix
+    ../../modules/home/sync.nix
     ../../modules/fonts.nix
     ../../modules/home
   ];

@@ -14,8 +14,6 @@
     ./git.nix
     ./kitty.nix
     ./alacritty.nix
-    # Пользовательские службы: syncthing.
-    ./sync.nix
     # Голосовой ввод: Speech Note (Flatpak из Flathub).
     ./speech-note.nix
     # Глобальный промпт opencode.

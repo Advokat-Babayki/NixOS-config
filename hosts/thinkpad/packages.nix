@@ -191,7 +191,7 @@ in
       # (hosts/thinkpad/tuned.nix), вместе с tuned-adm и tuned-ppd в PATH.
       # earlyoom и docker дают services.earlyoom/virtualisation.docker
       # (тот же outPath) — явные копии убраны.
-      syncthing
+      # syncthing — в modules/home/sync.nix вместе с юнитом.
       flatpak
       # fwupd даёт services.fwupd (включает plasma6-модуль, тот же
       # outPath) — явная копия убрана.

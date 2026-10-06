@@ -17,6 +17,9 @@
 # чистый старт надёжнее переноса. Инициализируется заново, как новое
 # устройство, через GUI на http://127.0.0.1:8384.
 
+# Имя пользователя — то же, что в modules/home/default.nix
+# (home-manager.users.advokat_babayki); нового источника нет.
+
 {
   lib,
   config,
@@ -25,7 +28,9 @@
 }:
 
 {
-  systemd.user.services.syncthing = {
+  environment.systemPackages = [ pkgs.syncthing ];
+
+  home-manager.users.advokat_babayki.systemd.user.services.syncthing = {
     Unit = {
       Description = "Syncthing - Open Source Continuous File Synchronization";
       Documentation = "man:syncthing(1)";
