@@ -24,7 +24,8 @@
 | syncthing (системный пакет + user-юнит) | `modules/apps/syncthing.nix` |
 | Speech Note (ручной flatpak) | `modules/home/speech-note.nix` |
 | Учётка, группы | `modules/home/account.nix` |
-| openssh, tailscale, docker, avahi, fstrim, ananicy-cpp, flatpak, journald | `hosts/thinkpad/services.nix` |
+| openssh-клиент (сервер выключен, пакет через corePackages) | `programs.ssh` (модуль nixpkgs) |
+| tailscale, docker, avahi, fstrim, ananicy-cpp, flatpak, journald | `hosts/thinkpad/services.nix` |
 | tuned, upower | `hosts/thinkpad/tuned.nix` |
 | zram, earlyoom, sysctl | `modules/memory.nix` |
 | NetworkManager, файрвол, rtw88 | `modules/networking.nix` |
@@ -34,6 +35,7 @@
 | Plasma (HM), SDDM-тема, desktop-база | `modules/desktop/plasma/`, `modules/desktop/sddm/`, `modules/desktop/default.nix` |
 | AMD-графика, firmware | `modules/hardware/` |
 | Ядро (`pkgs.unstable.linuxPackages_latest`) | `hosts/thinkpad/kernel.nix` |
+| Параметры ядра (митигации включены, `mitigations=off` убран) | `hosts/thinkpad/hardware.nix` |
 | unstable-оверлей | `modules/unstable.nix` |
 | Мелкие утилиты без настроек | `hosts/thinkpad/packages.nix` |
 
