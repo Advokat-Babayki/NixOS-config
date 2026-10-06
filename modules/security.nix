@@ -1,4 +1,4 @@
-# Безопасность: sudo, polkit, SSH.
+# Безопасность: sudo, polkit.
 
 {
   lib,
@@ -20,11 +20,12 @@
   # Ничего секретного в репозитории нет и не будет: SSH-ключи, токены,
   # базы KeePass и cookies живут только в ~/.ssh и ~/.config.
 
-  # ---- Файрвол и SSH ----
-  # Настраиваются в modules/networking.nix и hosts/thinkpad/services.nix.
+  # ---- Файрвол ----
+  # Настраивается в modules/networking.nix.
 
-  # ---- Запрет рут-доступа по SSH ----
-  # Уже задано в services.nix: PermitRootLogin = "no".
+  # ---- SSH-сервер выключен ----
+  # Клиент остаётся (пакет тянет programs.ssh через corePackages),
+  # сервера и юнитов sshd нет.
 
   # ---- Проверка initrd ----
   # В NixOS 26.05 опция называется checkJournalingFS (не checkJournal).

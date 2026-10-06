@@ -85,8 +85,8 @@ in
       nmap
       tcpdump
       netcat
-      # tailscale и openssh дают services.tailscale/services.openssh
-      # (тот же outPath) — явные копии убраны.
+      # tailscale даёт services.tailscale, openssh-клиент — programs.ssh
+      # через corePackages (сервер выключен): явные копии убраны.
       iperf3
 
       # --- Сеть: утилиты для диагностики ---

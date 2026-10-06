@@ -55,11 +55,10 @@
   '';
 
   # ---- Файрвол ----
-  # Заменяет ufw из CachyOS. Открыты только порты, нужные службам
-  # из hosts/thinkpad/services.nix (ssh 22, tailscale 41641).
+  # Заменяет ufw из CachyOS. TCP-порты открывают сами службы
+  # (27036/27037 — programs.steam с remotePlay.openFirewall);
+  # UDP 41641 — Tailscale. Явный список пуст, SSH-сервер выключен.
   networking.firewall.enable = true;
-  # 22 открывает services.openssh.openFirewall, 27036/27037 —
-  # programs.steam с remotePlay.openFirewall. Явный список пуст.
   networking.firewall.allowedTCPPorts = [ ];
   networking.firewall.allowedUDPPorts = [ 41641 ]; # Tailscale
 }

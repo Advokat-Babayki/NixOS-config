@@ -12,15 +12,10 @@
 }:
 
 {
-  # ---- SSH: доступ к машине по сети ----
-  services.openssh = {
-    enable = true;
-    settings = {
-      PermitRootLogin = "no";
-      PasswordAuthentication = true;
-    };
-    openFirewall = true;
-  };
+  # ---- SSH: только клиент ----
+  # Сервер выключен: вход на машину не нужен, владелец ходит с неё
+  # наружу.
+  services.openssh.enable = false;
 
   # ---- Tailscale: VPN для доступа к хосту извне ----
   services.tailscale.enable = true;
