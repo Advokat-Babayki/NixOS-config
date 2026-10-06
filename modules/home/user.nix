@@ -11,7 +11,6 @@
 
 {
   imports = [
-    ./packages.nix
     ./git.nix
     ./kitty.nix
     ./alacritty.nix

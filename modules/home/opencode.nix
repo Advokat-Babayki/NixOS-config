@@ -20,4 +20,8 @@
 
 {
   xdg.configFile."opencode/AGENTS.md".source = ./assets/opencode/AGENTS.md;
+
+  # Пакет — здесь же: версия приходит из оверлея (modules/unstable.nix),
+  # стабильная 26.05 отдаёт 1.15.10, unstable — 1.18.31.
+  home.packages = [ pkgs.opencode ];
 }
