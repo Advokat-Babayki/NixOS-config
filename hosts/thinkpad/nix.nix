@@ -26,6 +26,14 @@
   # незаметно.
   nix.settings.auto-optimise-store = true;
 
+  # Сборка мусора: раз в неделю, поколения старше 14 дней.
+  # Ручной `nix-collect-garbage` больше не нужен.
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
   # /tmp в памяти: на SSD не пишем, на 7.5 ГБ RAM съедает 2 ГБ только
   # при активном build. Второй по размеру потребитель — /nix/store.
   boot.tmp.useTmpfs = true;
