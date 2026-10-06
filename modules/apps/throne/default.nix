@@ -1,5 +1,7 @@
 # Прокси и VPN: Throne — GUI-менеджер конфигураций на базе sing-box.
 #
+# Модуль — вендорная копия в ./upstream-module.nix, настройки — здесь.
+#
 # ГЛАВНОЕ: ставить только через programs.throne, и обязательно с
 # tunMode.enable. Объяснение — почему это не косметика.
 #
@@ -37,6 +39,8 @@
 }:
 
 {
+  imports = [ ./upstream-module.nix ];
+
   programs.throne = {
     enable = true;
 

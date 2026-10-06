@@ -38,8 +38,7 @@
     ../../modules/audio.nix
     ../../modules/memory.nix
     ../../modules/networking.nix
-    ../../modules/proxy.nix
-    ../../modules/throne.nix
+    ../../modules/apps/throne
     ../../modules/security.nix
     ../../modules/apps/gaming.nix
     ../../modules/apps/fish.nix
