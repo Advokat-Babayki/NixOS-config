@@ -17,9 +17,6 @@
     isNormalUser = true;
     uid = 1000;
     description = "advokat-Babayki";
-    # fish в PATH, чтобы пользовательский промпт видел nix-каталоги.
-    # Тот же пакет указан в packages.nix для системного PATH.
-    shell = pkgs.fish;
     # linger — демон пользователя живёт и до входа в графическую сессию.
     # Нужен syncthing (home/sync.nix): синхронизация стартует сразу после
     # загрузки, а не после логина в Plasma.
@@ -37,11 +34,4 @@
       "dialout"
     ];
   };
-
-  # fish и здесь, и в users.users.advokat_babayki.shell: defaultUserShell
-  # задаёт оболочку всем новым пользователям и root, но проверка NixOS
-  # требует, чтобы programs.fish был включён именно в системном модуле —
-  # Home Manager тут не считается.
-  users.defaultUserShell = pkgs.fish;
-  programs.fish.enable = true;
 }

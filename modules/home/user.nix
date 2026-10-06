@@ -13,7 +13,6 @@
   imports = [
     ./packages.nix
     ./git.nix
-    ./fish.nix
     ./kitty.nix
     ./alacritty.nix
     # Пользовательские службы: syncthing.

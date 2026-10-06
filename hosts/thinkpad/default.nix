@@ -42,6 +42,7 @@
     ../../modules/throne.nix
     ../../modules/security.nix
     ../../modules/apps/gaming.nix
+    ../../modules/apps/fish.nix
     ../../modules/fonts.nix
     ../../modules/home
   ];
