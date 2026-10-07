@@ -35,6 +35,10 @@
     VISUAL = "nvim";
     # Тема Qt-приложений (kitty/alacritty задают тему сами).
     QT_QPA_PLATFORMTHEME = "breeze";
-    GTK_THEME = "breeze";
+    # Тема GTK-приложений: тёмный Breeze, в пару к тёмной Plasma
+    # (BreezeDark). LibreOffice-fresh собран без kdeIntegration и идёт
+    # через VCL gtk3, поэтому светлый breeze держал его светлым вопреки
+    # внутренней тёмной схеме.
+    GTK_THEME = "Breeze-Dark";
   };
 }
