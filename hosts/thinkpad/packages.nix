@@ -33,6 +33,7 @@ in
       nano
       tmux
       yazi
+      ffmpeg
 
       # --- Терминалы ---
       # konsole, как и KDE-пакеты ниже, ставит services.desktopManager.plasma6
