@@ -162,16 +162,17 @@
   ];
 
   # ---- Диски ----
-  # Диск CachyOS (nvme0n1p2, zfs, 949 ГБ): поддержка ZFS включена, но пул
-  # импортируется ВРУЧНУЮ — автоимпорта нет:
-  #   sudo zpool import -R /mnt/oldhome -o readonly=on zpcachyos   # смонтировать
-  #   sudo zpool export zpcachyos                                # размонтировать
-  # readonly=on обязателен: пул старый, запись в него не нужна.
+  # Диск CachyOS (nvme0n1p2, zfs, 949 ГБ): поддержка ZFS ВЫКЛЮЧЕНА —
+  # всё нужное со старого пула уже достали.
   #
-  # В nixpkgs 26.05 достаточно "zfs" в boot.supportedFilesystems. Модуль
-  # zfs.nix сам выставляет boot.zfs.enabled (опция readOnly, задавать нельзя
-  # — будет ошибка "read-only, set multiple times") и сам подбирает
-  # boot.zfs.modulePackage под текущее ядро. Старое zfsPackages больше нет.
-  # Проверено: modulePackage = zfs 2.4.4, ядро = linux-7.2.8 — версии совпадают.
-  boot.supportedFilesystems = [ "btrfs" "vfat" "ext4" "exfat" "ntfs" "fuseblk" "zfs" ];
+  # Вернуть: добавить "zfs" в boot.supportedFilesystems ниже, пересобрать,
+  # перезагрузиться. hostId и forceImport=false в host.nix оставлены:
+  # без ZFS они ничего не делают, при возврате вспоминать их не надо.
+  # В nixpkgs 26.05 достаточно "zfs" в boot.supportedFilesystems — модуль
+  # zfs.nix сам подберёт boot.zfs.modulePackage под текущее ядро.
+  #
+  # Монтирование старого диска (только чтение):
+  #   sudo zpool import -o readonly=on -o altroot=/mnt/oldhome -f zpcachyos && sudo zfs load-key zpcachyos && sudo zfs mount -o ro zpcachyos/ROOT/cos/home
+  #   sudo zpool export zpcachyos   # размонтировать
+  boot.supportedFilesystems = [ "btrfs" "vfat" "ext4" "exfat" "ntfs" "fuseblk" ];
 }
