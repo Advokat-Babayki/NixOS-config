@@ -11,12 +11,9 @@
 }:
 
 {
-  # Ядро берётся из nixos-unstable: стабильная 26.05 даёт 6.18.54 (LTS),
-  # выбрано более свежее — сейчас 7.2.8 (установленная система на 7.2.7).
-  #
-  # Важно: ядро НЕЛЬЗЯ задавать через environment.systemPackages — NixOS
-  # берёт его только отсюда, вместе с модулями и initrd. Указание на
-  # nixos-unstable безопасно: ядро собирает весь свой набор зависимостей
-  # сам, пользовательское окружение остаётся 26.05.
-  boot.kernelPackages = pkgs.unstable.linuxPackages_latest;
+  # Ядро следует за стабильной веткой: pkgs.linuxPackages_latest — это
+  # указатель linux_latest из 26.05 (сейчас 7.2). Обновляется вместе с веткой
+  # при `nix flake update` и замирает после её EOL, без прыжков на мажорки
+  # из unstable.
+  boot.kernelPackages = pkgs.linuxPackages_latest;
 }
