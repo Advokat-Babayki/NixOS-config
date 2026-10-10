@@ -64,7 +64,7 @@ in
       lazygit
       jq
       yq
-
+      lsusb
       # --- Администрирование и диски ---
       smartmontools
       hwinfo
