@@ -6,7 +6,7 @@
 #
 # Файл ставится через xdg.configFile, то есть симлинком в /nix/store.
 # Промпт opencode только читает, поэтому это безопасно: правки удобнее
-# вносить здесь, в assets/opencode/AGENTS.md, и делать rebuild.
+# вносить здесь, в assets/AGENTS.md, и делать rebuild.
 #
 # ВАЖНО: сам AGENTS.md запрещает упоминание этого образа в файлах репозитория,
 # поэтому здесь только ссылка на файл, без цитат и пересказа.
@@ -19,7 +19,7 @@
 }:
 
 {
-  xdg.configFile."opencode/AGENTS.md".source = ./assets/opencode/AGENTS.md;
+  xdg.configFile."opencode/AGENTS.md".source = ./assets/AGENTS.md;
 
   # Пакет — здесь же: версия приходит из оверлея (modules/unstable.nix),
   # стабильная 26.05 отдаёт 1.15.10, unstable — 1.18.31.

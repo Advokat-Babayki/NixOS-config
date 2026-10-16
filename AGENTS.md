@@ -20,7 +20,7 @@
 | Steam, GameMode, nix-ld | `modules/apps/gaming.nix` |
 | fish (система + shell + HM) | `modules/apps/fish.nix` |
 | git, kitty, alacritty (HM) | `modules/home/{git,kitty,alacritty}.nix` |
-| opencode (пакет + xdg-конфиг) | `modules/home/opencode.nix` |
+| opencode (пакет + xdg-конфиг) | `modules/home/opencode/` |
 | syncthing (системный пакет + user-юнит) | `modules/apps/syncthing.nix` |
 | Speech Note (ручной flatpak) | `modules/home/speech-note.nix` |
 | Учётка, группы | `modules/home/account.nix` |

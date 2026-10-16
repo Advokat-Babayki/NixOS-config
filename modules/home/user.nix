@@ -17,7 +17,7 @@
     # Голосовой ввод: Speech Note (Flatpak из Flathub).
     ./speech-note.nix
     # Глобальный промпт opencode.
-    ./opencode.nix
+    ./opencode
     # Оформление и поведение Plasma, перенесённые с CachyOS.
     ../desktop/plasma
   ];
