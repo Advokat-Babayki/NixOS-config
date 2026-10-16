@@ -25,5 +25,12 @@ in
 {
   xdg.configFile."opencode/AGENTS.md".source = ./assets/AGENTS.md;
 
+  # Версии ставит nix, поэтому встроенные обновления выключены.
+  xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
+    "$schema" = "https://opencode.ai/config.json";
+    update = "disable";
+    plugins = [ ];
+  };
+
   home.packages = [ opencode-v2 ];
 }
