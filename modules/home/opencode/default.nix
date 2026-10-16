@@ -32,5 +32,8 @@ in
     plugins = [ ];
   };
 
+  # Пилот: локальные плагины грузятся сами из этой папки (схема v2).
+  xdg.configFile."opencode/plugins/hello.js".source = ./assets/plugins/hello.js;
+
   home.packages = [ opencode-v2 ];
 }
