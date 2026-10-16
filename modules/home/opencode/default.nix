@@ -17,11 +17,13 @@
   pkgs,
   ...
 }:
-
+let
+  # v2 в nixpkgs нет (там только v1), поэтому готовая сборка
+  # разработчиков с закреплённой версией (package.nix + pin.json).
+  opencode-v2 = pkgs.callPackage ./package.nix { };
+in
 {
   xdg.configFile."opencode/AGENTS.md".source = ./assets/AGENTS.md;
 
-  # Пакет — здесь же: версия приходит из оверлея (modules/unstable.nix),
-  # стабильная 26.05 отдаёт 1.15.10, unstable — 1.18.31.
-  home.packages = [ pkgs.opencode ];
+  home.packages = [ opencode-v2 ];
 }
