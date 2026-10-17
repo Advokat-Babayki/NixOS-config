@@ -31,7 +31,7 @@
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 14d";
+    options = "--delete-older-than 30d";
   };
 
   # /tmp в памяти: на SSD не пишем, на 7.5 ГБ RAM съедает 2 ГБ только
