@@ -43,6 +43,7 @@
     ../../modules/apps/gaming.nix
     ../../modules/apps/fish.nix
     ../../modules/apps/syncthing.nix
+    ../../modules/apps/free-deepseek-api
     ../../modules/fonts.nix
     ../../modules/home
   ];
