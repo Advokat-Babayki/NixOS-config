@@ -10,6 +10,15 @@
 #
 # ВАЖНО: сам AGENTS.md запрещает упоминание этого образа в файлах репозитория,
 # поэтому здесь только ссылка на файл, без цитат и пересказа.
+#
+# Провайдер free-deepseek — локальный прокси FreeDeepseekAPI
+# (modules/apps/free-deepseek-api). Ключ-заглушка: прокси слушает только
+# 127.0.0.1 и без PROXY_API_KEY авторизацию не проверяет.
+#
+# Плагины из plugins/ грузятся сами (схема v2):
+#   hello.js                  — пилот загрузки из репо;
+#   free-deepseek-sessions.js — каждому сеансу opencode свой чат
+#                               в веб-чате DeepSeek.
 
 {
   lib,
@@ -21,6 +30,33 @@ let
   # v2 в nixpkgs нет (там только v1), поэтому готовая сборка
   # разработчиков с закреплённой версией (package.nix + pin.json).
   opencode-v2 = pkgs.callPackage ./package.nix { };
+
+  # Модель веб-чата DeepSeek для каталога opencode. Прокси режет промпт
+  # до 80 000 символов (DEEPSEEK_MAX_PROMPT_CHARS), поэтому контекст занижен
+  # относительно реального размера модели; значение в токенах — оценка,
+  # НЕ ПРОВЕРЕНО. Output — тоже оценка. compatibility.reasoningField:
+  # прокси отдаёт цепочку размышления отдельным полем reasoning_content.
+  webModel =
+    {
+      name,
+      image ? false,
+      reasoning ? false,
+    }:
+    {
+      inherit name;
+      capabilities = {
+        tools = true;
+        input = [ "text" ] ++ lib.optional image "image";
+        output = [ "text" ];
+      };
+      compatibility = lib.optionalAttrs reasoning {
+        reasoningField = "reasoning_content";
+      };
+      limit = {
+        context = 32000;
+        output = 8192;
+      };
+    };
 in
 {
   xdg.configFile."opencode/AGENTS.md".source = ./assets/AGENTS.md;
@@ -30,10 +66,38 @@ in
     "$schema" = "https://opencode.ai/config.json";
     update = "disable";
     plugins = [ ];
+    providers = {
+      free-deepseek = {
+        name = "DeepSeek Web (FreeDeepseekAPI)";
+        package = "@opencode/ai/providers/openai-compatible";
+        settings = {
+          baseURL = "http://127.0.0.1:9655/v1";
+          apiKey = "free-deepseek-local";
+        };
+        models = {
+          "deepseek-chat" = webModel { name = "DeepSeek Chat (web)"; };
+          "deepseek-reasoner" = webModel {
+            name = "DeepSeek Reasoner (web)";
+            reasoning = true;
+          };
+          "deepseek-chat-search" = webModel { name = "DeepSeek Chat Search (web)"; };
+          "deepseek-reasoner-search" = webModel {
+            name = "DeepSeek Reasoner Search (web)";
+            reasoning = true;
+          };
+          "deepseek-vision" = webModel {
+            name = "DeepSeek Vision (web)";
+            image = true;
+          };
+        };
+      };
+    };
   };
 
   # Пилот: локальные плагины грузятся сами из этой папки (схема v2).
   xdg.configFile."opencode/plugins/hello.js".source = ./assets/plugins/hello.js;
+  xdg.configFile."opencode/plugins/free-deepseek-sessions.js".source =
+    ./assets/plugins/free-deepseek-sessions.js;
 
   home.packages = [ opencode-v2 ];
 }
