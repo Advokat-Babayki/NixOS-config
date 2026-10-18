@@ -18,7 +18,9 @@
 # Плагины из plugins/ грузятся сами (схема v2):
 #   hello.js                  — пилот загрузки из репо;
 #   free-deepseek-sessions.js — каждому сеансу opencode свой чат
-#                               в веб-чате DeepSeek.
+#                               в веб-чате DeepSeek;
+#   thought-stats.js          — расход размышлений («N words · ~M tokens»)
+#                               в заголовке блока «Thought».
 #
 # Плагин памяти opencode-mem идёт не из plugins/, а из Nix-сборки
 # (modules/home/opencode/plugins/opencode-mem/) и подключается абсолютным
@@ -106,6 +108,8 @@ in
   xdg.configFile."opencode/plugins/hello.js".source = ./assets/plugins/hello.js;
   xdg.configFile."opencode/plugins/free-deepseek-sessions.js".source =
     ./assets/plugins/free-deepseek-sessions.js;
+  xdg.configFile."opencode/plugins/thought-stats.js".source =
+    ./assets/plugins/thought-stats.js;
 
   home.packages = [ opencode-v2 ];
 }
