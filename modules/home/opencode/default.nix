@@ -19,6 +19,10 @@
 #   hello.js                  — пилот загрузки из репо;
 #   free-deepseek-sessions.js — каждому сеансу opencode свой чат
 #                               в веб-чате DeepSeek.
+#
+# Плагин памяти opencode-mem идёт не из plugins/, а из Nix-сборки
+# (modules/home/opencode/plugins/opencode-mem/) и подключается абсолютным
+# путём в plugins ниже: opencode грузит каталог по корневому index.js.
 
 {
   lib,
@@ -30,6 +34,10 @@ let
   # v2 в nixpkgs нет (там только v1), поэтому готовая сборка
   # разработчиков с закреплённой версией (package.nix + pin.json).
   opencode-v2 = pkgs.callPackage ./package.nix { };
+
+  # Плагин памяти: npm-пакет, собранный в /nix/store с готовым dist/.
+  # Версия и порядок обновления — plugins/opencode-mem/default.nix.
+  opencode-mem = pkgs.callPackage ./plugins/opencode-mem { };
 
   # Модель веб-чата DeepSeek для каталога opencode. Прокси режет промпт
   # до 80 000 символов (DEEPSEEK_MAX_PROMPT_CHARS), поэтому контекст занижен
@@ -65,7 +73,7 @@ in
   xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
     update = "disable";
-    plugins = [ ];
+    plugins = [ "${opencode-mem}/lib/node_modules/opencode-mem" ];
     providers = {
       free-deepseek = {
         name = "DeepSeek Web (FreeDeepseekAPI)";
