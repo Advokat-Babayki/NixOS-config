@@ -22,8 +22,10 @@
 # без этого корневые index.js/tui.js в вывод бы не попали.
 #
 # Нативные зависимости (onnxruntime-node, @tursodatabase/database, @libsql/*)
-# приходят готовыми бинарниками под linux-x64 — компиляции нет, но в рантайме
-# это НЕ ПРОВЕРЕНО до первого запуска.
+# приходят готовыми бинарниками под linux-x64 — компиляции нет. Бинарники
+# собраны не под Nix: без rpath onnxruntime_binding.node падал в рантайме на
+# "libstdc++.so.6: cannot open shared object file" (виден в
+# ~/.opencode-mem/opencode-mem.log), поэтому включён autoPatchelfHook.
 #
 # Обновление версии: бамп version и hash (nix store prefetch-file на URL
 # тарбайла) + регенерация лока + бамп npmDepsHash (lib.fakeHash -> сборка ->
@@ -31,9 +33,11 @@
 
 {
   lib,
+  stdenv,
   buildNpmPackage,
   fetchurl,
   runCommand,
+  autoPatchelfHook,
   jq,
 }:
 
@@ -48,6 +52,11 @@ in
 buildNpmPackage (finalAttrs: {
   pname = "opencode-mem";
   inherit version;
+
+  # Правка rpath у ELF-бинарников из node_modules (см. комментарий выше).
+  # buildNpmPackage дополняет, а не затирает эти списки.
+  nativeBuildInputs = [ autoPatchelfHook ];
+  buildInputs = [ stdenv.cc.cc.lib ];
 
   src = runCommand "${finalAttrs.pname}-${finalAttrs.version}-src" {
     nativeBuildInputs = [ jq ];
