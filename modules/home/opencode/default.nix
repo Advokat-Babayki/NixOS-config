@@ -75,7 +75,7 @@ in
   xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
     update = "disable";
-    plugins = [ "${opencode-mem}/lib/node_modules/opencode-mem" ];
+    plugins = [];
     providers = {
       free-deepseek = {
         name = "DeepSeek Web (FreeDeepseekAPI)";
