@@ -25,7 +25,8 @@
 # приходят готовыми бинарниками под linux-x64 — компиляции нет. Бинарники
 # собраны не под Nix: без rpath onnxruntime_binding.node падал в рантайме на
 # "libstdc++.so.6: cannot open shared object file" (виден в
-# ~/.opencode-mem/opencode-mem.log), поэтому включён autoPatchelfHook.
+# ~/.opencode-mem/opencode-mem.log), поэтому включён autoPatchelfHook с
+# patchelfUnstable (см. nativeBuildInputs).
 #
 # Обновление версии: бамп version и hash (nix store prefetch-file на URL
 # тарбайла) + регенерация лока + бамп npmDepsHash (lib.fakeHash -> сборка ->
@@ -38,6 +39,7 @@
   fetchurl,
   runCommand,
   autoPatchelfHook,
+  patchelfUnstable,
   jq,
 }:
 
@@ -54,8 +56,13 @@ buildNpmPackage (finalAttrs: {
   inherit version;
 
   # Правка rpath у ELF-бинарников из node_modules (см. комментарий выше).
+  # patchelfUnstable (0.18) вместо штатного patchelf (0.15): последний при росте
+  # .dynstr (длинный Nix-store RUNPATH) переносит .init/.plt в RW-сегмент у
+  # libvips-cpp.so, собранной с -z separate-code, и сервер падает SIGSEGV при
+  # dlopen (call_init). 0.18 корректно растит сегменты. Паттерн из nixpkgs
+  # (firefox-bin, thunderbird-bin).
   # buildNpmPackage дополняет, а не затирает эти списки.
-  nativeBuildInputs = [ autoPatchelfHook ];
+  nativeBuildInputs = [ autoPatchelfHook patchelfUnstable ];
   buildInputs = [ stdenv.cc.cc.lib ];
 
   src = runCommand "${finalAttrs.pname}-${finalAttrs.version}-src" {
