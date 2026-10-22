@@ -1,0 +1,61 @@
+--- a/server.js
++++ b/server.js
+@@ -1276,6 +1276,10 @@
+     }
+     token = token.replace(/^DSML(?=(?:tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b)/i, '');
+ 
++    // A bare `</|DSML|>` carries no element name; inside an invoke it can only
++    // close that invoke. DeepSeek emits this instead of `</invoke>`.
++    if (closing && !token) return '</invoke>';
++
+     if (!closing && /^name\s*=/i.test(token)) return `<direct ${token}>`;
+ 
+     const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b([\s\S]*)$/i);
+@@ -1517,6 +1521,31 @@
+     return String(text || '').replace(new RegExp(CODE_FENCE_RE.source, 'g'), (whole, ticks, language) => (isJsonFenceLanguage(language) ? whole : '\n'));
+ }
+ 
++// A bare JSON envelope cut exactly at its final `}`: every string and array
++// is closed, only the outermost object lacks its terminator. Do not guess
++// beyond this one brace — running truncated arguments would be unsafe.
++function closeTruncatedJsonEnvelope(text) {
++    let depth = 0;
++    let arrayDepth = 0;
++    let inString = false;
++    let escape = false;
++    for (const ch of text) {
++        if (escape) { escape = false; continue; }
++        if (ch === '\\' && inString) { escape = true; continue; }
++        if (ch === '"') { inString = !inString; continue; }
++        if (inString) continue;
++        if (ch === '{') depth++;
++        else if (ch === '}') depth--;
++        else if (ch === '[') arrayDepth++;
++        else if (ch === ']') arrayDepth--;
++        if (depth < 0 || arrayDepth < 0) return null;
++    }
++    if (inString || arrayDepth !== 0 || depth !== 1) return null;
++    const trimmed = text.trimEnd();
++    if (!trimmed.endsWith('}')) return null;
++    return trimmed + '}';
++}
++
+ function parseToolCall(text) {
+     if (!text || typeof text !== 'string') return null;
+     if (text.length > MAX_TOOL_MARKUP_CHARS) {
+@@ -1596,6 +1625,15 @@
+         if (tc) return tc;
+     }
+ 
++    const trimmedJson = scanText.trim();
++    if (trimmedJson.startsWith('{') && TOOL_ENVELOPE_KEY_RE.test(trimmedJson)) {
++        const closed = closeTruncatedJsonEnvelope(trimmedJson);
++        if (closed) {
++            const tc = parseJsonToolCandidate(closed, 'inline-closed');
++            if (tc) return tc;
++        }
++    }
++
+     console.log(`[parseToolCall] No tool call match in ${text.length} chars`);
+     return null;
+ }

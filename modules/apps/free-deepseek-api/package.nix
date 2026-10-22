@@ -42,10 +42,18 @@ stdenv.mkDerivation (finalAttrs: {
   # Два внутренних ремонта битой tool-call разметки вместо одного и захват
   # сырого текста падений: клиентский retry ждёт 30 с, внутренний — секунды.
   # Второй патч: DeepSeek шлёт обёртку `<｜｜DSML｜｜ calls>`, парсер знал
-  # только `tool_calls` — оба захваченных образца падали именно на этом.
+  # только `tool_calls`.
+  # Третий: голый `</｜｜DSML｜｜>` вместо `</invoke>` и JSON-конверт,
+  # у которого потеряна только внешняя `}` (строки и массивы закрыты).
+  # Четвёртый: плоский `<｜tool_call>` с `<｜parameter name="name">` и
+  # `<｜parameter name="arguments">` — без `DSML`, с одной чертой и в
+  # единственном числе. Раньше такой ответ уходил клиенту текстом, и агент
+  # молча останавливался.
   patches = [
     ./tool-call-repairs.patch
     ./dsml-calls-alias.patch
+    ./dsml-bare-close-and-truncated-json.patch
+    ./dsml-flat-tool-call.patch
   ];
 
   nativeBuildInputs = [ makeWrapper ];

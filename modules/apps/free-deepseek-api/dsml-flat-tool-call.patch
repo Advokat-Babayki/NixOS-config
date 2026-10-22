@@ -1,0 +1,99 @@
+--- a/server.js
++++ b/server.js
+@@ -1270,11 +1270,13 @@
+         token = token.substring(1).trim();
+     }
+     token = token.replace(/^\|+\s*DSML\s*\|+\s*/i, '');
++    // `<|tool_call>` / `<|parameter ...>`: a single bar without `DSML`.
++    token = token.replace(/^\|+\s*/, '');
+     if (token.startsWith('/')) {
+         closing = true;
+         token = token.substring(1).trim();
+     }
+-    token = token.replace(/^DSML(?=(?:tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b)/i, '');
++    token = token.replace(/^DSML(?=(?:tool[\s_-]*calls?|function[\s_-]*calls?|calls|invoke|parameter)\b)/i, '');
+ 
+     // A bare `</|DSML|>` carries no element name; inside an invoke it can only
+     // close that invoke. DeepSeek emits this instead of `</invoke>`.
+@@ -1282,10 +1284,10 @@
+ 
+     if (!closing && /^name\s*=/i.test(token)) return `<direct ${token}>`;
+ 
+-    const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b([\s\S]*)$/i);
++    const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls?|function[\s_-]*calls?|calls|invoke|parameter)\b([\s\S]*)$/i);
+     if (!semantic) return null;
+     const localName = semantic[1].replace(/[\s_-]/g, '').toLowerCase();
+-    const canonicalName = localName === 'toolcalls' || localName === 'functioncalls' || localName === 'calls'
++    const canonicalName = localName === 'toolcalls' || localName === 'toolcall' || localName === 'functioncalls' || localName === 'functioncall' || localName === 'calls'
+         ? 'tool_calls'
+         : localName;
+     const attrs = closing ? '' : semantic[2];
+@@ -1409,6 +1411,35 @@
+     return true;
+ }
+ 
++function parseFlatDsmlToolCall(tags, body) {
++    if (!Array.isArray(tags) || tags.length < 2) return null;
++    if (tags.some(tag => tag.name !== 'parameter')) return null;
++    const args = {};
++    const seen = new Set();
++    let cursor = 0;
++    for (let i = 0; i < tags.length; i += 2) {
++        const opening = tags[i];
++        const closing = tags[i + 1];
++        if (!opening || opening.closing || opening.selfClosing || !closing || !closing.closing) return null;
++        if (body.substring(cursor, opening.start).trim()) return null;
++        if (!parseDsmlParameter(opening.attrs, body.substring(opening.end, closing.start), args, seen)) return null;
++        cursor = closing.end;
++    }
++    if (body.substring(cursor).trim()) return null;
++    const name = typeof args.name === 'string' ? args.name.trim() : '';
++    if (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(name)) return null;
++    let callArgs = args.arguments;
++    if (typeof callArgs === 'string') {
++        const trimmed = callArgs.trim();
++        if (!trimmed) callArgs = {};
++        else {
++            try { callArgs = parseJsonLenient(trimmed); } catch (e) { return null; }
++        }
++    }
++    if (!callArgs || typeof callArgs !== 'object' || Array.isArray(callArgs)) return null;
++    return buildToolCall(name, callArgs);
++}
++
+ function parseDsmlInvoke(name, body) {
+     const structuralTags = scanDsmlStructuralTags(body);
+     if (!structuralTags) return null;
+@@ -1479,6 +1510,14 @@
+     const first = tags[0];
+     if (scope.substring(0, first.start).trim()) return null;
+ 
++    if (first.name === 'parameter' && !first.closing && !first.selfClosing) {
++        const parsed = parseFlatDsmlToolCall(tags, scope);
++        if (parsed) {
++            console.log(`[parseToolCall] SUCCESS dsml-flat: ${parsed.name} (args=${parsed.arguments.length} chars)`);
++            return parsed;
++        }
++    }
++
+     if (first.name === 'invoke' && !first.closing && !first.selfClosing) {
+         const invokeTags = tags.filter(tag => tag.name === 'invoke');
+         if (invokeTags.length !== 2 || invokeTags[0] !== first || invokeTags[1].closing !== true) return null;
+@@ -1506,7 +1545,7 @@
+ function looksLikeToolCallMarkup(rawText) {
+     // Examples inside foreign code fences are documentation, not broken calls.
+     const text = stripForeignCodeFences(rawText);
+-    return /TOOL_CALL:\s*[\w-]+|<\s*tool_call\b|[|｜]+\s*DSML\s*[|｜]+|[<＜]\s*\/?\s*(?:DSML)?(?:[\w.-]+:)?(?:tool[\s_-]*calls|function[\s_-]*calls|invoke)\b|["'](?:tool_call|tool_calls|function_call)["']\s*:/i.test(String(text || ''));
++    return /TOOL_CALL:\s*[\w-]+|<\s*tool_call\b|[|｜]+\s*DSML\s*[|｜]+|[<＜]\s*[|｜]+\s*(?:DSML\s*[|｜]+\s*)?(?:tool[\s_-]*calls?|function[\s_-]*calls?|invoke|parameter)\b|[<＜]\s*\/?\s*(?:DSML)?(?:[\w.-]+:)?(?:tool[\s_-]*calls|function[\s_-]*calls|invoke)\b|["'](?:tool_call|tool_calls|function_call)["']\s*:/i.test(String(text || ''));
+ }
+ 
+ // A fence closes with the same number of backticks it opened with, so a
+@@ -1558,7 +1597,7 @@
+     // all searches except the JSON-fence one run on the text without them.
+     const scanText = stripForeignCodeFences(text);
+ 
+-    if (/[|｜]+\s*DSML\s*[|｜]+|[<＜]\s*\/?\s*(?:DSML)?(?:[\w.-]+:)?(?:tool[\s_-]*calls|function[\s_-]*calls|invoke)\b/i.test(scanText)) {
++    if (/[|｜]+\s*DSML\s*[|｜]+|[<＜]\s*[|｜]+\s*(?:DSML\s*[|｜]+\s*)?(?:tool[\s_-]*calls?|function[\s_-]*calls?|invoke|parameter)\b|[<＜]\s*\/?\s*(?:DSML)?(?:[\w.-]+:)?(?:tool[\s_-]*calls|function[\s_-]*calls|invoke)\b/i.test(scanText)) {
+         const dsml = parseDsmlToolCall(scanText);
+         if (dsml) return dsml;
+         console.log('[parseToolCall] Tool markup found but wrapper/invoke was incomplete or malformed');
