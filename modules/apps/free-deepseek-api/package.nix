@@ -41,7 +41,12 @@ stdenv.mkDerivation (finalAttrs: {
 
   # Два внутренних ремонта битой tool-call разметки вместо одного и захват
   # сырого текста падений: клиентский retry ждёт 30 с, внутренний — секунды.
-  patches = [ ./tool-call-repairs.patch ];
+  # Второй патч: DeepSeek шлёт обёртку `<｜｜DSML｜｜ calls>`, парсер знал
+  # только `tool_calls` — оба захваченных образца падали именно на этом.
+  patches = [
+    ./tool-call-repairs.patch
+    ./dsml-calls-alias.patch
+  ];
 
   nativeBuildInputs = [ makeWrapper ];
 
