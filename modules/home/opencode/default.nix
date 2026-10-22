@@ -41,11 +41,12 @@ let
   # Версия и порядок обновления — plugins/opencode-mem/default.nix.
   opencode-mem = pkgs.callPackage ./plugins/opencode-mem { };
 
-  # Модель веб-чата DeepSeek для каталога opencode. Прокси режет промпт
-  # до 80 000 символов (DEEPSEEK_MAX_PROMPT_CHARS), поэтому контекст занижен
-  # относительно реального размера модели; значение в токенах — оценка,
-  # НЕ ПРОВЕРЕНО. Output — тоже оценка. compatibility.reasoningField:
-  # прокси отдаёт цепочку размышления отдельным полем reasoning_content.
+  # Модель веб-чата DeepSeek для каталога opencode. Прокси держит промпт
+  # до 1.2M символов (DEEPSEEK_MAX_PROMPT_CHARS). 256k контекста проверено
+  # 2026-10-23 на тестовом инстансе: compaction срабатывает на ~0.83M
+  # символов и проходит через прокси без обрезки. Output — оценка.
+  # compatibility.reasoningField: прокси отдаёт цепочку размышления
+  # отдельным полем reasoning_content.
   webModel =
     {
       name,
@@ -63,7 +64,7 @@ let
         reasoningField = "reasoning_content";
       };
       limit = {
-        context = 32000;
+        context = 256000;
         output = 8192;
       };
     };

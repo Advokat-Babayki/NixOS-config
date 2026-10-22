@@ -72,6 +72,16 @@ in
           # и клиент ждёт 30 с перед повтором. Сырые падения — для диагностики.
           "DEEPSEEK_TOOL_REPAIRS=2"
           "DEEPSEEK_CAPTURE_MALFORMED=%h/.local/state/free-deepseek-api/malformed.jsonl"
+          # Проверено на тестовом инстансе 2026-10-23: веб-чат принимает
+          # плотный промпт 2.5M символов, а на 3M отвечает «Достигнут предел
+          # длины». 1.2M — запас под compaction OpenCode при context=256k
+          # (фактический compaction-промпт был ~0.83M символов).
+          "DEEPSEEK_MAX_PROMPT_CHARS=1200000"
+          "DEEPSEEK_MAX_SESSION_CHARS=2000000"
+          # Большой compaction-промпт иногда не отдаёт первый байт за 60 с;
+          # старый дефолт рвал сжатие и оставлял клиент без ответа.
+          "DEEPSEEK_FETCH_TIMEOUT_MS=180000"
+          "DEEPSEEK_REQUEST_DEADLINE_MS=300000"
         ];
         Restart = "on-failure";
         RestartSec = 2;
