@@ -34,6 +34,8 @@ in
       tmux
       yazi
       ffmpeg
+      kid3
+      exiftool
 
       # --- Терминалы ---
       # konsole, как и KDE-пакеты ниже, ставит services.desktopManager.plasma6
@@ -100,7 +102,7 @@ in
       gcc
       go
       nodejs
-      python3
+      (python3.withPackages (ps: with ps; [ mutagen ]))
       jdk
       rustup
       shellcheck

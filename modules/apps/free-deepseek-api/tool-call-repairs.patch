@@ -1,0 +1,122 @@
+--- a/server.js
++++ b/server.js
+@@ -21,6 +21,25 @@
+ const { solvePOW } = require('./lib/pow');
+ const { loadDotEnv } = require('./lib/env');
+ 
++// Optional capture of rejected tool-call markup: parsing failures are model
++// format bugs, so keep the raw text for diagnosis instead of guessing.
++const MALFORMED_CAPTURE_PATH = process.env.DEEPSEEK_CAPTURE_MALFORMED || '';
++function captureMalformedToolMarkup(kind, content, extra = {}) {
++    if (!MALFORMED_CAPTURE_PATH || !content) return;
++    try {
++        fs.mkdirSync(path.dirname(MALFORMED_CAPTURE_PATH), { recursive: true });
++        fs.appendFileSync(MALFORMED_CAPTURE_PATH, JSON.stringify({
++            ts: new Date().toISOString(),
++            kind,
++            length: String(content).length,
++            ...extra,
++            content: String(content).slice(0, 20000),
++        }) + '\n', { mode: 0o600 });
++    } catch (e) {
++        console.error(`[DS-API] Could not capture malformed markup: ${e.message}`);
++    }
++}
++
+ // Real environment variables always win over .env.
+ if (require.main === module) loadDotEnv(path.join(__dirname, '.env'));
+ 
+@@ -276,6 +295,10 @@
+ const MAX_EMPTY_RETRIES = Number.isFinite(configuredEmptyRetries)
+     ? Math.max(0, Math.min(10, Math.floor(configuredEmptyRetries)))
+     : 2;
++const configuredToolRepairs = Number(process.env.DEEPSEEK_TOOL_REPAIRS);
++const MAX_TOOL_REPAIRS = Number.isFinite(configuredToolRepairs)
++    ? Math.max(0, Math.min(5, Math.floor(configuredToolRepairs)))
++    : 2;
+ const MIN_UPSTREAM_PROMPT_CHARS = 16000;
+ const configuredPromptChars = Number(process.env.DEEPSEEK_MAX_PROMPT_CHARS);
+ const MAX_UPSTREAM_PROMPT_CHARS = Number.isFinite(configuredPromptChars)
+@@ -3204,40 +3227,57 @@
+             // Retry once if legacy, XML, or DSML tool markup was truncated or
+             // malformed. Never pass raw DSML through as a normal assistant turn.
+             if (allowedToolNames.size > 0 && !toolCall && looksLikeToolCallMarkup(fullContent) && !clientGone && !deadlineHit()) {
+-                console.log(`${agentTag} Tool-call markup detected but invalid/truncated (${fullContent.length} chars). Retrying with stricter prompt...`);
+-                resetRemoteSession(session);
+-                await new Promise(r => setTimeout(r, 1000));
+-                const strictPrompt = appendPromptInstruction(
+-                    freshPromptBuild.prompt,
+-                    `[STRICT INSTRUCTION] Your previous response contained incomplete or invalid tool-call markup. Keep arguments short and output ONLY strict JSON: ${TOOL_CALL_FORMAT} (escape backslashes and newlines inside strings). Available tools: ${[...allowedToolNames].join(', ').substring(0, 1500)}`
+-                );
+-                const retryCall2 = await callDeepSeek(strictPrompt);
+-                const retryResult2 = await readDeepSeekResponse(retryCall2);
+-                const retryContent2 = retryResult2 && retryResult2.content ? sanitizeContent(retryResult2.content) : '';
+-                if (retryContent2 && retryContent2.trim()) {
+-                    const retryTc = parseToolCall(retryContent2);
+-                    if (retryTc && allowedToolNames.has(retryTc.name)) {
+-                        console.log(`${agentTag} Retry with strict prompt succeeded: ${retryTc.name}`);
+-                        fullContent = retryContent2;
+-                        reasoningContent = retryResult2.reasoningContent ? sanitizeContent(retryResult2.reasoningContent) : '';
+-                        toolCall = retryTc;
+-                    } else if (!looksLikeToolCallMarkup(retryContent2)) {
+-                        // The model chose to answer in plain text this time.
+-                        console.log(`${agentTag} Strict retry returned a plain answer instead of tool markup.`);
++                for (let repairAttempt = 1; repairAttempt <= MAX_TOOL_REPAIRS && !clientGone && !deadlineHit(); repairAttempt++) {
++                    console.log(`${agentTag} Tool-call markup detected but invalid/truncated (${fullContent.length} chars). Repair ${repairAttempt}/${MAX_TOOL_REPAIRS} with stricter prompt...`);
++                    captureMalformedToolMarkup('repair', fullContent, {
++                        agent: agentId,
++                        model: requestedModel,
++                        repair_attempt: repairAttempt,
++                        tools: [...allowedToolNames],
++                    });
++                    resetRemoteSession(session);
++                    await new Promise(r => setTimeout(r, Math.min(1000 * repairAttempt, 3000)));
++                    const strictPrompt = appendPromptInstruction(
++                        freshPromptBuild.prompt,
++                        `[STRICT INSTRUCTION] Your previous response contained incomplete or invalid tool-call markup. Keep arguments short and output ONLY strict JSON: ${TOOL_CALL_FORMAT} (escape backslashes and newlines inside strings). Available tools: ${[...allowedToolNames].join(', ').substring(0, 1500)}`
++                    );
++                    const retryCall2 = await callDeepSeek(strictPrompt);
++                    const retryResult2 = await readDeepSeekResponse(retryCall2);
++                    const retryContent2 = retryResult2 && retryResult2.content ? sanitizeContent(retryResult2.content) : '';
++                    if (retryContent2 && retryContent2.trim()) {
++                        const retryTc = parseToolCall(retryContent2);
++                        if (retryTc && allowedToolNames.has(retryTc.name)) {
++                            console.log(`${agentTag} Repair ${repairAttempt} succeeded: ${retryTc.name}`);
++                            fullContent = retryContent2;
++                            reasoningContent = retryResult2.reasoningContent ? sanitizeContent(retryResult2.reasoningContent) : '';
++                            toolCall = retryTc;
++                            break;
++                        }
++                        if (!looksLikeToolCallMarkup(retryContent2)) {
++                            // The model chose to answer in plain text this time.
++                            console.log(`${agentTag} Repair ${repairAttempt} returned a plain answer instead of tool markup.`);
++                            fullContent = retryContent2;
++                            reasoningContent = retryResult2.reasoningContent ? sanitizeContent(retryResult2.reasoningContent) : '';
++                            finishReason = retryResult2.finishReason;
++                            break;
++                        }
++                        console.log(`${agentTag} Repair ${repairAttempt} still has broken tool markup.`);
+                         fullContent = retryContent2;
+-                        reasoningContent = retryResult2.reasoningContent ? sanitizeContent(retryResult2.reasoningContent) : '';
+-                        finishReason = retryResult2.finishReason;
+-                    } else {
+-                        console.log(`${agentTag} Retry still has broken tool markup. Returning a safe error instead of leaking it as text.`);
+                         reasoningContent = retryResult2.reasoningContent ? sanitizeContent(retryResult2.reasoningContent) : reasoningContent;
+                     }
+                 }
+             }
+ 
+             if (allowedToolNames.size > 0 && !toolCall && looksLikeToolCallMarkup(fullContent)) {
++                captureMalformedToolMarkup('fatal', fullContent, {
++                    agent: agentId,
++                    model: requestedModel,
++                    repairs: MAX_TOOL_REPAIRS,
++                    tools: [...allowedToolNames],
++                });
+                 const failure = resetRemoteSession(session);
+                 respondError(502, {
+-                    message: 'DeepSeek returned malformed tool-call markup after one repair attempt',
++                    message: `DeepSeek returned malformed tool-call markup after ${MAX_TOOL_REPAIRS} repair attempts`,
+                     type: 'malformed_tool_call',
+                     agent: agentId,
+                     failed_session_id: failure.failedSessionId,

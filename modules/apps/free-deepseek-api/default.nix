@@ -12,6 +12,16 @@
 #   systemctl --user restart free-deepseek-api
 # Протухла сессия или пошли 401/403 — те же две команды.
 #
+# Пул аккаунтов: DEEPSEEK_AUTH_PATH — список файлов через запятую
+# (authFiles ниже). Каждый следующий аккаунт логинится в СВОЙ профиль
+# Chromium: иначе браузер переиспользует сессию первого, а auth при
+# повторном логине удалит чужой профиль.
+#   DEEPSEEK_AUTH_PATH=%h/.config/free-deepseek-api/accounts/02-backup.json \
+#   DEEPSEEK_CHROME_PROFILE=%h/.cache/free-deepseek-api/chrome-profile-2 \
+#   free-deepseek-api-auth --login
+# Номер профиля и файла у каждого аккаунта свой; плодить их без нужды
+# не стоит — все сессии идут с одного IP.
+#
 # Автозапуск при загрузке: linger включён в modules/home/account.nix,
 # поэтому юнит поднимается до входа в Plasma и живёт фоном.
 #
@@ -26,6 +36,15 @@
 
 let
   free-deepseek-api = pkgs.callPackage ./package.nix { };
+
+  # Порядок задаёт account_1..N в /health. Первый файл — тот, который
+  # обновляет `free-deepseek-api-auth` без переменных.
+  authFiles = [
+    "%h/.config/free-deepseek-api/deepseek-auth.json"
+    "%h/.config/free-deepseek-api/accounts/02-backup.json"
+    "%h/.config/free-deepseek-api/accounts/03-backup-2.json"
+    "%h/.config/free-deepseek-api/accounts/04-backup-3.json"
+  ];
 in
 {
   home-manager.users.advokat_babayki = {
@@ -46,7 +65,13 @@ in
           "NON_INTERACTIVE=1"
           "HOST=127.0.0.1"
           "PORT=9655"
-          "DEEPSEEK_AUTH_PATH=%h/.config/free-deepseek-api/deepseek-auth.json"
+          # Список, а не каталог: первый файл — тот, который обновляет
+          # интерактивный free-deepseek-api-auth по умолчанию.
+          "DEEPSEEK_AUTH_PATH=${lib.concatStringsSep "," authFiles}"
+          # Второй внутренний ремонт tool-call'а: без него прокси отдаёт 502,
+          # и клиент ждёт 30 с перед повтором. Сырые падения — для диагностики.
+          "DEEPSEEK_TOOL_REPAIRS=2"
+          "DEEPSEEK_CAPTURE_MALFORMED=%h/.local/state/free-deepseek-api/malformed.jsonl"
         ];
         Restart = "on-failure";
         RestartSec = 2;

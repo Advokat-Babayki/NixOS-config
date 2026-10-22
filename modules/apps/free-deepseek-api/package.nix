@@ -39,6 +39,10 @@ stdenv.mkDerivation (finalAttrs: {
     hash = pin.hash;
   };
 
+  # Два внутренних ремонта битой tool-call разметки вместо одного и захват
+  # сырого текста падений: клиентский retry ждёт 30 с, внутренний — секунды.
+  patches = [ ./tool-call-repairs.patch ];
+
   nativeBuildInputs = [ makeWrapper ];
 
   # Чистый JS: собирать нечего.
