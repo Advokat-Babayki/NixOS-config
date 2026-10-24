@@ -44,6 +44,8 @@ let
     "%h/.config/free-deepseek-api/accounts/02-backup.json"
     "%h/.config/free-deepseek-api/accounts/03-backup-2.json"
     "%h/.config/free-deepseek-api/accounts/04-backup-3.json"
+    "%h/.config/free-deepseek-api/accounts/05-backup-4.json"
+    "%h/.config/free-deepseek-api/accounts/06-backup-5.json"
   ];
 in
 {
