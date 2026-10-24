@@ -30,6 +30,7 @@
     ./kernel.nix
     ./packages.nix
     ./services.nix
+    ./cooller.nix
 
     ../../modules/desktop
     ../../modules/desktop/sddm
