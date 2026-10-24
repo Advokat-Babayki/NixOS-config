@@ -1,0 +1,32 @@
+--- a/server.js
++++ b/server.js
+@@ -1462,7 +1462,28 @@
+     }
+     if (parameterCount > 0) {
+         if (body.substring(cursor).trim()) return null;
+-        return buildToolCall(name, args);
++        // DeepSeek sometimes wraps the tool schema in a single `arguments`
++        // parameter (`<parameter name="arguments" ...>`). Unwrap it here as
++        // well as in the flat DSML path; otherwise the client receives
++        // {"arguments": {...}} and rejects the call for a missing "command".
++        let callArgs = args;
++        if (Object.prototype.hasOwnProperty.call(callArgs, 'arguments')) {
++            let nested = callArgs.arguments;
++            if (typeof nested === 'string') {
++                const trimmed = nested.trim();
++                if (!trimmed) nested = {};
++                else {
++                    try { nested = parseJsonLenient(trimmed); } catch (e) { return null; }
++                }
++            }
++            if (!nested || typeof nested !== 'object' || Array.isArray(nested)) return null;
++            const merged = { ...nested };
++            for (const [key, value] of Object.entries(callArgs)) {
++                if (key !== 'arguments') merged[key] = value;
++            }
++            callArgs = merged;
++        }
++        return buildToolCall(name, callArgs);
+     }
+ 
+     const decodedBody = decodeDsmlValue(body).trim();

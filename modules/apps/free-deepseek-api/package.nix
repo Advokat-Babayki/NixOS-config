@@ -49,11 +49,16 @@ stdenv.mkDerivation (finalAttrs: {
   # `<｜parameter name="arguments">` — без `DSML`, с одной чертой и в
   # единственном числе. Раньше такой ответ уходил клиенту текстом, и агент
   # молча останавливался.
+  # Пятый: тот же `arguments`-конверт, но внутри `<invoke name="...">`.
+  # Плоский путь его разворачивал, а invoke-путь отдавал клиенту
+  # `{"arguments":{...}}`; OpenCode отбрасывал неизвестный ключ и падал с
+  # «Missing key: command» / «Arguments provided: {}».
   patches = [
     ./tool-call-repairs.patch
     ./dsml-calls-alias.patch
     ./dsml-bare-close-and-truncated-json.patch
     ./dsml-flat-tool-call.patch
+    ./dsml-invoke-arguments-unwrap.patch
   ];
 
   nativeBuildInputs = [ makeWrapper ];
