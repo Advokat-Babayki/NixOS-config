@@ -8,10 +8,14 @@
 #
 # Ручное управление — команда cooller. Она пишет в тот же файл, поэтому
 # перед ручной установкой останавливает thinkfan, иначе демон перезапишет
-# уровень на следующем опросе (по умолчанию раз в 5 секунд).
+# уровень на следующем опросе (по умолчанию раз в 5 секунд). Выбранный
+# вручную уровень держится до перезагрузки или до "cooller auto".
 #
-# Уровни ручного режима ограничены по времени: забытый низкий уровень
-# под нагрузкой — это перегрев. Через 10 минут авто включается обратно.
+# ВАЖНО: сенсору hwmon обязательно нужен indices. Без него thinkfan
+# берёт путь самого каталога hwmon и падает с "Is a directory"
+# (проверено по исходнику thinkfan 2.0: yamlconfig.cpp -> hwmon.cpp,
+# found_paths_ получает каталог, а read_temps_ читает его как файл).
+# indices = [1] — это temp1_input, самый первый датчик чипа.
 #
 # Датчики в простом режиме thinkfan берёт максимум по всем сенсорам.
 # k10temp Tctl на этой машине на 5-7 градусов выше, чем CPU в hwmon
@@ -37,8 +41,6 @@ let
     set -eu
 
     fan=/proc/acpi/ibm/fan
-    unit=cooller-restore
-    timeout_min=10
     want=status
 
     usage() {
@@ -50,20 +52,11 @@ let
         '  cooller full    на максимум' \
         '  cooller auto    вернуть автоматику' \
         "" \
-        'Ручной уровень держится 10 минут, потом авто возвращается само.' \
-        'Другое время: cooller -t 30 3   (0 — держать до cooller auto)'
+        'Уровень держится до перезагрузки или до "cooller auto".'
     }
 
     while [ $# -gt 0 ]; do
       case "$1" in
-        -t)
-          if [ $# -lt 2 ]; then
-            printf 'cooller: после -t нужно число минут\n' >&2
-            exit 2
-          fi
-          timeout_min="$2"
-          shift 2
-          ;;
         -h|--help|help)
           usage
           exit 0
@@ -88,32 +81,27 @@ let
       fi
     }
 
-    drop_timer() {
-      systemctl stop "$unit.timer" 2>/dev/null || true
-      systemctl reset-failed "$unit.service" 2>/dev/null || true
-    }
-
     restore_auto() {
-      drop_timer
+      # Сначала отпускаем вентилятор прошивке: даже если служба почему-то
+      # не поднимется, авто-режим уже включён и перегрева не будет.
       printf 'level auto\n' > "$fan"
-      systemctl start thinkfan.service
-      sleep 1
-      printf 'авто включено, обороты: %s\n' "$(rpm)"
+      if systemctl start thinkfan.service 2>/dev/null; then
+        sleep 1
+        printf 'авто включено, обороты: %s\n' "$(rpm)"
+      else
+        sleep 1
+        printf 'авто включено, но служба thinkfan не поднялась. Обороты: %s\n' "$(rpm)" >&2
+        printf 'Посмотреть причину: journalctl -u thinkfan -n 20\n' >&2
+        return 1
+      fi
     }
 
     pin() {
       systemctl stop thinkfan.service 2>/dev/null || true
       printf '%s\n' "$1" > "$fan"
-      if [ "$timeout_min" -gt 0 ] 2>/dev/null; then
-        drop_timer
-        systemd-run --quiet --collect --unit="$unit" \
-          --on-active="''${timeout_min}min" "$0" -t 0 auto
-      fi
       sleep 1
       printf '%s, обороты: %s\n' "$1" "$(rpm)"
-      if [ "$timeout_min" -gt 0 ] 2>/dev/null; then
-        printf 'через %s мин вернётся авто. Вернуть сразу: cooller auto\n' "$timeout_min"
-      fi
+      printf 'держится до перезагрузки. Вернуть авто: cooller auto\n'
     }
 
     case "$want" in
@@ -144,22 +132,26 @@ in
 
     sensors = [
       # CPU глазами EC — по этому датчику вентилятором рулит сама прошивка.
+      # temp1_input = CPU, temp2_input = GPU (проверено по temp*_label).
       {
         type = "hwmon";
         query = "/sys/class/hwmon";
         name = "thinkpad";
+        indices = [ 1 2 ];
       }
       # Tctl процессора (Zen+), реальная температура ядер.
       {
         type = "hwmon";
         query = "/sys/class/hwmon";
         name = "k10temp";
+        indices = [ 1 ];
       }
-      # Встроенная Vega: edge/junction/mem, берётся максимум.
+      # Встроенная Vega: edge.
       {
         type = "hwmon";
         query = "/sys/class/hwmon";
         name = "amdgpu";
+        indices = [ 1 ];
       }
     ];
 
