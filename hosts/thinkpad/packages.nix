@@ -100,6 +100,18 @@ in
       cmake
       meson
       gcc
+      # make/gnumake: без него не собирается большинство C-проектов
+      # (autotools, Makefile). В PATH не было ни make, ни gmake.
+      gnumake
+      # gdb: отладчик под gcc. clang-tools даёт clangd/clang-format/
+      # clang-tidy для LSP в zed и nvim, отдельный clang не нужен.
+      gdb
+      clang-tools
+      # valgrind: поиск утечек и ошибок памяти; cppcheck — статический
+      # анализ; bear — генерация compile_commands.json для clangd.
+      valgrind
+      cppcheck
+      bear
       go
       nodejs
       (python3.withPackages (ps: with ps; [ mutagen ]))
