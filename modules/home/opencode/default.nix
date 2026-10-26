@@ -22,6 +22,12 @@
 #   thought-stats.js          — расход размышлений («N words · ~M tokens»)
 #                               в заголовке блока «Thought».
 #
+# Плагин ponytail (@dietrichgebert/ponytail) идёт из Nix-сборки
+# (modules/home/opencode/plugins/ponytail/): подмешивает в системный
+# промпт правила «пиши только необходимое» и добавляет команды
+# /ponytail, /ponytail-review, /ponytail-audit и остальные. Уровень
+# (lite/full/ultra/off) хранится в ~/.config/opencode/.ponytail-active.
+#
 # Плагин памяти opencode-mem идёт не из plugins/, а из Nix-сборки
 # (modules/home/opencode/plugins/opencode-mem/) и подключается абсолютным
 # путём в plugins ниже: opencode грузит каталог по корневому index.js.
@@ -40,6 +46,10 @@ let
   # Плагин памяти: npm-пакет, собранный в /nix/store с готовым dist/.
   # Версия и порядок обновления — plugins/opencode-mem/default.nix.
   opencode-mem = pkgs.callPackage ./plugins/opencode-mem { };
+
+  # Плагин ponytail: npm-тарбайл без зависимостей, только распаковка.
+  # Точка входа — каталог .opencode/plugins (в нём index.js).
+  ponytail = pkgs.callPackage ./plugins/ponytail { };
 
   # Модель веб-чата DeepSeek для каталога opencode. Прокси держит промпт
   # до 1.2M символов (DEEPSEEK_MAX_PROMPT_CHARS). 256k контекста проверено
@@ -76,7 +86,10 @@ in
   xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
     update = "disable";
-    plugins = [ "${opencode-mem}/lib/node_modules/opencode-mem" ];
+    plugins = [
+      "${opencode-mem}/lib/node_modules/opencode-mem"
+      "${ponytail}/.opencode/plugins"
+    ];
     providers = {
       free-deepseek = {
         name = "DeepSeek Web (FreeDeepseekAPI)";
