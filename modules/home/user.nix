@@ -12,6 +12,7 @@
 {
   imports = [
     ./git.nix
+    ./vim.nix
     ./kitty.nix
     ./alacritty.nix
     # Голосовой ввод: Speech Note (Flatpak из Flathub).
