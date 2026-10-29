@@ -211,5 +211,8 @@ in
       unrar
       unzip
       rsync
+      # trash-cli: команда tresh в fish (modules/apps/fish.nix) кладёт
+      # файлы в корзину freedesktop, её же показывает Dolphin.
+      trash-cli
     ];
 }

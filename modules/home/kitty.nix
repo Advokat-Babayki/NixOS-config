@@ -48,10 +48,8 @@
       # --- Окно ---
       window_padding_width = "15";
       background_opacity = "0.85";
-      # В kitty 0.48 background_blur принимает ЦЕЛОЕ число (0 или 1),
-      # а не yes/no и не дробное значение — иначе ошибка парсинга
-      # "invalid literal for int() with base 10".
-      background_blur = "1";
+      # background_blur убран: размытие в KWin на Wayland пересчитывается
+      # на каждую перерисовку окна и роняло отзывчивость терминала.
       hide_window_decorations = "no";
 
       # --- Курсор и ввод ---

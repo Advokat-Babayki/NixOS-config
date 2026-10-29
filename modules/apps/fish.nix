@@ -89,6 +89,18 @@
         end
       '';
 
+      # ---- Функции ----
+      # tresh = rm, но файлы уходят в корзину freedesktop (её же
+      # показывает Dolphin). Флаги rm игнорируются: рекурсия и так есть.
+      functions.tresh = {
+        description = "переместить файлы в корзину вместо удаления";
+        body = ''
+          set -l paths (string match -v -- '-*' $argv)
+          test (count $paths) -eq 0; and echo 'tresh: missing operand' >&2; and return 1
+          trash-put -- $paths
+        '';
+      };
+
       # ---- Алиасы ----
       # Опция называется shellAliases (не interactiveShellAliases).
       shellAliases = {
