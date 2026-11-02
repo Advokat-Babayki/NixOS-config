@@ -115,6 +115,7 @@ in
       bear
       go
       nodejs
+      codex
       (python3.withPackages (ps: with ps; [ mutagen ]))
       jdk
       rustup
