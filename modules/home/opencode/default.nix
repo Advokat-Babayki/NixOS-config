@@ -116,7 +116,7 @@ in
         };
       };
 
-      # Local llama.cpp server (Qwen3-4B fast / Qwen3-8B smart)
+      # Local llama.cpp server (любая модель на 127.0.0.1:8080/v1)
       llama-local = {
         name = "Local llama.cpp";
         package = "@opencode/ai/providers/openai-compatible";
@@ -125,11 +125,7 @@ in
           apiKey = "local";
         };
         models = {
-          "qwen3-4b-fast" = webModel { name = "Qwen3-4B Fast (local)"; };
-          "qwen3-8b-smart" = webModel {
-            name = "Qwen3-8B Smart (local)";
-            reasoning = true;
-          };
+          "local-llm" = webModel { name = "Local LLM (auto)"; };
         };
       };
     };
