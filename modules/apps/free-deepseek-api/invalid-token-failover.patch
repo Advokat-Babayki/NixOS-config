@@ -1,0 +1,99 @@
+--- a/server.js
++++ b/server.js
+@@ -443,6 +443,17 @@ function hasOtherReadyAccount(accountId, now = Date.now()) {
+ function isAccountLevelError(error) {
+     return [401, 403, 429].includes(Number(error?.status));
+ }
++// An expired login answers HTTP 200 with {"code":40003,...INVALID_TOKEN} and no
++// biz_data. Without this the account is neither cooled down nor failed over, so
++// the request just dies on it until the process restarts.
++function invalidTokenError(account, json) {
++    if (Number(json?.code) !== 40003) return null;
++    markAccountFailure(account, 401, 'invalid token');
++    const error = new Error('DeepSeek rejected this account token (code 40003 INVALID_TOKEN). Run npm run auth for this account.');
++    error.status = 401;
++    error.type = 'invalid_token';
++    return error;
++}
+ async function readDeepSeekJsonResponse(resp, label, account) {
+     const text = await resp.text();
+     let json = null;
+@@ -678,6 +689,8 @@ async function createPowHeader(account, signal, targetPath = COMPLETION_PATH) {
+     catch (e) { throw new Error(`DeepSeek returned non-JSON PoW response. Run npm run doctor. First chars: ${chalText.substring(0, 120)}`); }
+     const challenge = chalJson?.data?.biz_data?.challenge;
+     if (!challenge) {
++        const expired = invalidTokenError(account, chalJson);
++        if (expired) throw expired;
+         throw new Error('DeepSeek PoW response has no data.biz_data.challenge. Auth may be expired, captcha may be required, or DeepSeek changed Web API. Run npm run doctor, then npm run auth.');
+     }
+     const answer = await solvePOW(challenge, account.config.wasmUrl);
+@@ -822,6 +835,8 @@ async function createRemoteChat(session, account, agentTag, label = 'session cre
+     const { json: sessionData, text: sessionText } = await readDeepSeekJsonResponse(sr, label, account);
+     const createdSessionId = sessionData?.data?.biz_data?.chat_session?.id || sessionData?.data?.biz_data?.id;
+     if (!sr.ok || !createdSessionId) {
++        const expired = sr.ok ? invalidTokenError(account, sessionData) : null;
++        if (expired) throw expired;
+         const error = sr.ok ? new Error('') : createUpstreamHttpError(sr.status, sessionText, sr.headers.get('retry-after'));
+         error.message = `Could not create DeepSeek chat session (HTTP ${sr.status}). Auth may be expired/captcha-blocked. Run npm run doctor, then npm run auth. First chars: ${String(sessionText || '').substring(0, 120)}`;
+         throw error;
+--- a/tests/integration.test.js
++++ b/tests/integration.test.js
+@@ -15,6 +15,7 @@ function startMockDeepSeek() {
+     openStreams: new Set(),
+     respond: () => ({ text: 'OK' }),
+     powFailures: 0,
++    powAuthFailure: null,
+   };
+   const writeJson = (res, status, payload) => {
+     res.writeHead(status, { 'Content-Type': 'application/json' });
+@@ -33,6 +34,11 @@ function startMockDeepSeek() {
+           writeJson(res, 500, { msg: 'pow backend error' });
+           return;
+         }
++        // Expired login: HTTP 200 with a business code and no challenge.
++        if (state.powAuthFailure && auth === state.powAuthFailure) {
++          writeJson(res, 200, { code: 40003, msg: 'Authorization Failed (invalid token)', data: null });
++          return;
++        }
+         writeJson(res, 200, { code: 0, data: { biz_code: 0, biz_data: { challenge: {
+           algorithm: 'DeepSeekHashV1', challenge: 'c', salt: 's', signature: 'sig',
+           difficulty: 1, expire_at: 1, target_path: '/api/v0/chat/completion',
+@@ -325,6 +331,38 @@ test('a throttled account fails over to the next ready account', async () => {
+   assert.ok(limited.headers.get('retry-after'));
+ });
+ 
++test('an expired token in an HTTP 200 body fails over to the next account', async () => {
++  const pinned = await chat({ model: 'deepseek-chat', user: 'expired', messages: [{ role: 'user', content: 'warm up' }] });
++  assert.equal(pinned.status, 200, pinned.text);
++  internals.accounts.push({
++    id: 'account_2',
++    file: 'mock-2.json',
++    config: { token: 'two', cookie: 'c2', wasmUrl: 'mock' },
++    headers: { Authorization: 'Bearer two', 'Content-Type': 'application/json' },
++    cooldownUntil: 0,
++    failures: 0,
++    lastUsedAt: 0,
++  });
++  mock.state.powAuthFailure = 'Bearer one';
++  mock.state.respond = () => ({ text: 'served by two' });
++  try {
++    const res = await chat({ model: 'deepseek-chat', user: 'expired', messages: [{ role: 'user', content: 'hello' }] });
++    assert.equal(res.status, 200, res.text);
++    assert.equal(res.json.choices[0].message.content, 'served by two');
++    assert.ok(internals.accounts[0].cooldownUntil > Date.now());
++
++    // Alone, a dead token is reported as 401 instead of a generic 500.
++    internals.accounts.splice(1);
++    internals.accounts[0].cooldownUntil = 0;
++    internals.sessions.clear();
++    const dead = await chat({ model: 'deepseek-chat', user: 'expired-2', messages: [{ role: 'user', content: 'hello' }] });
++    assert.equal(dead.status, 401, dead.text);
++    assert.equal(dead.json.error.type, 'invalid_token');
++  } finally {
++    mock.state.powAuthFailure = null;
++  }
++});
++
+ test('in-stream context-too-long errors are retried with a fresh chat', async () => {
+   mock.state.respond = (body, auth, n) => (n === 1
+     ? { error: 'Содержание слишком длинное. Сократите его и попробуйте снова.' }

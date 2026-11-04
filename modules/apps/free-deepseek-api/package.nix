@@ -53,12 +53,16 @@ stdenv.mkDerivation (finalAttrs: {
   # Плоский путь его разворачивал, а invoke-путь отдавал клиенту
   # `{"arguments":{...}}`; OpenCode отбрасывал неизвестный ключ и падал с
   # «Missing key: command» / «Arguments provided: {}».
+  # Шестой: протухший токен приходит как HTTP 200 с `{"code":40003}`, поэтому
+  # аккаунт не уходил в cooldown и failover не срабатывал — все запросы
+  # падали на мёртвом аккаунте. Теперь это 401 с переключением на живой.
   patches = [
     ./tool-call-repairs.patch
     ./dsml-calls-alias.patch
     ./dsml-bare-close-and-truncated-json.patch
     ./dsml-flat-tool-call.patch
     ./dsml-invoke-arguments-unwrap.patch
+    ./invalid-token-failover.patch
   ];
 
   nativeBuildInputs = [ makeWrapper ];
