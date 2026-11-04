@@ -115,6 +115,23 @@ in
           };
         };
       };
+
+      # Local llama.cpp server (Qwen3-4B fast / Qwen3-8B smart)
+      llama-local = {
+        name = "Local llama.cpp";
+        package = "@opencode/ai/providers/openai-compatible";
+        settings = {
+          baseURL = "http://127.0.0.1:8080/v1";
+          apiKey = "local";
+        };
+        models = {
+          "qwen3-4b-fast" = webModel { name = "Qwen3-4B Fast (local)"; };
+          "qwen3-8b-smart" = webModel {
+            name = "Qwen3-8B Smart (local)";
+            reasoning = true;
+          };
+        };
+      };
     };
   };
 

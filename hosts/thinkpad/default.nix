@@ -45,6 +45,7 @@
     ../../modules/apps/fish.nix
     ../../modules/apps/syncthing.nix
     ../../modules/apps/free-deepseek-api
+    ../../modules/apps/llama-cpp
     ../../modules/fonts.nix
     ../../modules/home
   ];
