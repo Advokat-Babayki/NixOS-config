@@ -125,9 +125,9 @@ in
           apiKey = "local";
         };
         models = {
-          # Используем имя модели, которое возвращает сервер (Qwen2.5-1.5B-Q4_K_M.gguf)
-          "Qwen2.5-1.5B-Q4_K_M.gguf" = {
-            name = "Local LLM (Qwen2.5-1.5B)";
+          # Единый универсальный эндпоинт — модель подставляется сервером (та, что сейчас загружена)
+          "local-llm" = {
+            name = "Local LLM (auto)";
             capabilities = { tools = true; input = [ "text" ]; output = [ "text" ]; };
             limit = { context = 8192; output = 8192; };
           };
