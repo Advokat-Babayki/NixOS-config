@@ -126,9 +126,10 @@ in
         };
         models = {
           # Единый универсальный эндпоинт — модель подставляется сервером (та, что сейчас загружена)
+          # tools = false — llama.cpp не поддерживает function calling, без этого OpenCode валится с "Pattern must start with '^' and end with '$'"
           "local-llm" = {
             name = "Local LLM (auto)";
-            capabilities = { tools = true; input = [ "text" ]; output = [ "text" ]; };
+            capabilities = { tools = false; input = [ "text" ]; output = [ "text" ]; };
             limit = { context = 8192; output = 8192; };
           };
         };
