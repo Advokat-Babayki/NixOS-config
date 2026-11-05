@@ -49,15 +49,28 @@ let
 
     llama_server="${llama-cpp}/bin/llama-server"
     llama_bench="${llama-cpp}/bin/llama-bench"
+    ss_cmd="${pkgs.iproute2}/bin/ss"
+    fuser_cmd="${pkgs.psmisc}/bin/fuser"
 
     start_server() {
         local model_path="''$1"
         local label="''$2"
-        local timeout=60
+        # 8B модели нужны ~2-3 мин на warmup, даём запас
+        local timeout=180
+        if [[ "''${model_path}" == *"8B"* ]] || [[ "''${model_path}" == *"8b"* ]]; then
+            timeout=180
+        fi
 
         if [[ ! -f "''${model_path}" ]]; then
             echo "Модель не найдена: ''${model_path}" >&2
             exit 1
+        fi
+
+        # Если порт занят — пробуем освободить
+        if "''${ss_cmd}" -ltn "sport = :''${PORT}" 2>/dev/null | grep -q ":''${PORT}"; then
+            echo "Порт ''${PORT} занят, освобождаю..." >&2
+            "''${fuser_cmd}" -k "''${PORT}/tcp" 2>/dev/null || true
+            wait_port_free "''${PORT}" || { echo "Не удалось освободить порт ''${PORT}" >&2; exit 1; }
         fi
 
         if [[ -f "''${PID_FILE}" ]] && kill -0 "$(cat "''${PID_FILE}")" 2>/dev/null; then
@@ -87,13 +100,42 @@ let
         exit 1
     }
 
+    # Ждёт освобождения порта
+    wait_port_free() {
+        local port="''$1"
+        local timeout=30
+        for i in $(seq 1 ''${timeout}); do
+            if ! "''${ss_cmd}" -ltn "sport = :''${port}" 2>/dev/null | grep -q ":''${port}"; then
+                return 0
+            fi
+            sleep 1
+        done
+        return 1
+    }
+
     stop_server() {
         if [[ -f "''${PID_FILE}" ]] && kill -0 "$(cat "''${PID_FILE}")" 2>/dev/null; then
             kill "$(cat "''${PID_FILE}")"
-            rm -f "''${PID_FILE}"
-            echo "Остановлен."
+            # Ждём, пока порт освободится
+            if wait_port_free "''${PORT}"; then
+                rm -f "''${PID_FILE}"
+                echo "Остановлен."
+            else
+                echo "Предупреждение: порт ''${PORT} всё ещё занят после остановки." >&2
+                rm -f "''${PID_FILE}"
+            fi
         else
-            echo "Сервер не запущен."
+            # На случай, если PID файл есть, но процесс мёртв — чистим и проверяем порт
+            if [[ -f "''${PID_FILE}" ]]; then
+                rm -f "''${PID_FILE}"
+            fi
+            if wait_port_free "''${PORT}"; then
+                echo "Сервер не запущен (порт свободен)."
+            else
+                echo "Порт ''${PORT} занят, но PID файла нет. Попытка убить процесс на порту..."
+                "''${fuser_cmd}" -k "''${PORT}/tcp" 2>/dev/null || true
+                wait_port_free "''${PORT}" && echo "Порт освобождён." || echo "Не удалось освободить порт." >&2
+            fi
         fi
     }
 
