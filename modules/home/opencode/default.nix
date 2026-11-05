@@ -125,7 +125,12 @@ in
           apiKey = "local";
         };
         models = {
-          "local-llm" = webModel { name = "Local LLM (auto)"; };
+          # Используем имя модели, которое возвращает сервер (Qwen2.5-1.5B-Q4_K_M.gguf)
+          "Qwen2.5-1.5B-Q4_K_M.gguf" = {
+            name = "Local LLM (Qwen2.5-1.5B)";
+            capabilities = { tools = true; input = [ "text" ]; output = [ "text" ]; };
+            limit = { context = 8192; output = 8192; };
+          };
         };
       };
     };

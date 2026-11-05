@@ -1,12 +1,14 @@
 # llama.cpp: локальные LLM через llama-server (OpenAI-совместимый API).
 #
 # Модели лежат в ~/models/:
-#   Qwen2.5-1.5B-Q4_K_M.gguf    — быстрая (~5 ток/с), для OpenCode (1.1 GiB)
-#   Qwen3-4B-Q4_K_M.gguf        — баланс (~2 ток/с), 2.4 GiB
-#   Qwen3-8B-Q4_K_M.gguf        — умная, для ночных запусков (~1 ток/с, 4.7 GiB)
+#   Qwen2.5-1.5B-Q4_K_M.gguf    — fast (~5 ток/с), для OpenCode (1.1 GiB)
+#   Qwen3-4B-Q4_K_M.gguf        — balanced (~2 ток/с), 2.4 GiB
+#   Qwen3-8B-Q4_K_M.gguf        — smart (~1 ток/с), 4.7 GiB
+#   Qwen3-4B-Q3_K_M.gguf        — balanced Q3 (~1.5 ток/с), 2.0 GiB
+#   Qwen3-8B-Q3_K_M.gguf        — smart Q3 (~1 ток/с), 3.3 GiB
 #
 # Сервис запускает llama-server на 127.0.0.1:8080/v1.
-# Переключение модели: `local-llm fast|balanced|smart|stop|status|bench`
+# Переключение модели: `local-llm fast|balanced|smart|q3-balanced|q3-smart|stop|status|bench`
 # В OpenCode: провайдер "Local llama.cpp" → одна модель "Local LLM (auto)" на 127.0.0.1:8080/v1.
 #
 # ⚠️ ОГРАНИЧЕНИЕ ЖЕЛЕЗА: Ryzen 7 3700U (4C/8T mobile) — макс. 5-6 ток/с на 1.5B модели.
@@ -23,6 +25,8 @@ let
   fastModel = "${modelsDir}/Qwen2.5-1.5B-Q4_K_M.gguf";
   balancedModel = "${modelsDir}/Qwen3-4B-Q4_K_M.gguf";
   smartModel = "${modelsDir}/Qwen3-8B-Q4_K_M.gguf";
+  q3BalancedModel = "${modelsDir}/Qwen3-4B-Q3_K_M.gguf";
+  q3SmartModel = "${modelsDir}/Qwen3-8B-Q3_K_M.gguf";
 
   # Общие настройки сервера (уменьшен ctx/batch для скорости)
   commonArgs = "--host 127.0.0.1 --port 8080 --ctx-size 4096 --threads 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --no-mmap";
@@ -36,6 +40,8 @@ let
     FAST_MODEL="''${MODELS_DIR}/Qwen2.5-1.5B-Q4_K_M.gguf"
     BALANCED_MODEL="''${MODELS_DIR}/Qwen3-4B-Q4_K_M.gguf"
     SMART_MODEL="''${MODELS_DIR}/Qwen3-8B-Q4_K_M.gguf"
+    Q3_BALANCED_MODEL="''${MODELS_DIR}/Qwen3-4B-Q3_K_M.gguf"
+    Q3_SMART_MODEL="''${MODELS_DIR}/Qwen3-8B-Q3_K_M.gguf"
     PORT=8080
     HOST="127.0.0.1"
     PID_FILE="/tmp/local-llm.pid"
@@ -114,10 +120,16 @@ let
             start_server "''${FAST_MODEL}" "Qwen2.5-1.5B (fast, ~5 ток/с)"
             ;;
         balanced)
-            start_server "''${BALANCED_MODEL}" "Qwen3-4B (balanced, ~2 ток/с)"
+            start_server "''${BALANCED_MODEL}" "Qwen3-4B (balanced, ~2 ток/с, 2.4 GiB)"
             ;;
         smart)
-            start_server "''${SMART_MODEL}" "Qwen3-8B (smart, ~1 ток/с, на ночь)"
+            start_server "''${SMART_MODEL}" "Qwen3-8B (smart, ~1 ток/с, 4.7 GiB)"
+            ;;
+        q3-balanced)
+            start_server "''${Q3_BALANCED_MODEL}" "Qwen3-4B-Q3_K_M (q3 balanced, ~1.5 ток/с, 2.0 GiB)"
+            ;;
+        q3-smart)
+            start_server "''${Q3_SMART_MODEL}" "Qwen3-8B-Q3_K_M (q3 smart, ~1 ток/с, 3.3 GiB)"
             ;;
         stop)
             stop_server
@@ -133,19 +145,19 @@ let
 Использование: local-llm <команда>
 
 Команды:
-  fast       Запустить Qwen2.5-1.5B (быстрая, 1.1 GiB, ~5 ток/с)
-  balanced   Запустить Qwen3-4B (баланс, 2.4 GiB, ~2 ток/с)
-  smart      Запустить Qwen3-8B (умная, 4.7 GiB, ~1 ток/с, на ночь)
-  stop       Остановить сервер
-  status     Показать статус
-  bench      Замерить скорость (опционально: путь к модели)
+  fast         Запустить Qwen2.5-1.5B (fast, 1.1 GiB, ~5 ток/с)
+  balanced     Запустить Qwen3-4B (balanced, 2.4 GiB, ~2 ток/с)
+  smart        Запустить Qwen3-8B (smart, 4.7 GiB, ~1 ток/с)
+  q3-balanced  Запустить Qwen3-4B-Q3_K_M (q3 balanced, 2.0 GiB, ~1.5 ток/с)
+  q3-smart     Запустить Qwen3-8B-Q3_K_M (q3 smart, 3.3 GiB, ~1 ток/с)
+  stop         Остановить сервер
+  status       Показать статус
+  bench        Замерить скорость (опционально: путь к модели)
 
 Примеры:
   local-llm fast
   local-llm smart
   local-llm bench ~/models/Qwen2.5-1.5B-Q4_K_M.gguf
-
-⚠️ Ryzen 7 3700U: макс. ~5-6 ток/с. 40+ ток/с невозможны без дискретного GPU.
 EOF
             exit 1
             ;;
@@ -201,6 +213,42 @@ in
       };
       Service = {
         ExecStart = "${llama-cpp}/bin/llama-server -m ${smartModel} ${commonArgs}";
+        StandardInput = "null";
+        Restart = "on-failure";
+        RestartSec = 5;
+        MemoryLimit = "6G";
+        CPUAffinity = "0-7";
+        Nice = -5;
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # User-сервис: Q3 баланс
+    systemd.user.services.llama-q3-balanced = {
+      Unit = {
+        Description = "llama.cpp server (Qwen3-4B Q3 balanced)";
+        After = [ "network.target" ];
+      };
+      Service = {
+        ExecStart = "${llama-cpp}/bin/llama-server -m ${q3BalancedModel} ${commonArgs}";
+        StandardInput = "null";
+        Restart = "on-failure";
+        RestartSec = 5;
+        MemoryLimit = "6G";
+        CPUAffinity = "0-7";
+        Nice = -5;
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
+
+    # User-сервис: Q3 умная
+    systemd.user.services.llama-q3-smart = {
+      Unit = {
+        Description = "llama.cpp server (Qwen3-8B Q3 smart)";
+        After = [ "network.target" ];
+      };
+      Service = {
+        ExecStart = "${llama-cpp}/bin/llama-server -m ${q3SmartModel} ${commonArgs}";
         StandardInput = "null";
         Restart = "on-failure";
         RestartSec = 5;
