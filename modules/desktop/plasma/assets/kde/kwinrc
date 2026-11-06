@@ -20,9 +20,6 @@ shakecursorEnabled=false
 
 [Xwayland]
 Scale=1.25
-XwaylandEavesdrops=All
-XwaylandEavesdropsMouse=true
-XwaylandEisNoPrompt=true
 
 [org.kde.kdecoration2]
 library=org.kde.kwin.aurorae.v2
