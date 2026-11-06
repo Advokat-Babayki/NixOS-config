@@ -93,50 +93,12 @@ let
     PROXY_PORT=8080
     HOST="127.0.0.1"
     LLAMA_PID_FILE="/tmp/local-llm-llama.pid"
-    PROXY_PID_FILE="/tmp/local-llm-proxy.pid"
     LOG_FILE="/tmp/local-llm.log"
 
     llama_server="${llama-cpp}/bin/llama-server"
     llama_bench="${llama-cpp}/bin/llama-bench"
     ss_cmd="${pkgs.iproute2}/bin/ss"
     fuser_cmd="${pkgs.psmisc}/bin/fuser"
-    strip_tools_proxy="${strip-tools-proxy}/bin/strip-tools-proxy"
-
-    start_proxy() {
-        # Прокси может уже работать как systemd-сервис llama-proxy
-        if curl -sf "http://''${HOST}:''${PROXY_PORT}/health" >/dev/null 2>&1; then
-            return 0
-        fi
-        if [[ -f "''${PROXY_PID_FILE}" ]] && kill -0 "$(cat "''${PROXY_PID_FILE}")" 2>/dev/null; then
-            return 0
-        fi
-        # Ждём, пока llama-server поднимется
-        for i in $(seq 1 30); do
-            if curl -sf "http://''${HOST}:''${LLAMA_PORT}/health" >/dev/null 2>&1; then
-                break
-            fi
-            sleep 1
-        done
-        nohup "''${strip_tools_proxy}" >>"''${LOG_FILE}" 2>&1 &
-        local pid=''$!
-        echo "''${pid}" >"''${PROXY_PID_FILE}"
-        # Ждём, пока прокси поднимется
-        for i in $(seq 1 10); do
-            if curl -sf "http://''${HOST}:''${PROXY_PORT}/health" >/dev/null 2>&1; then
-                return 0
-            fi
-            sleep 1
-        done
-        echo "Прокси не запустился" >&2
-        return 1
-    }
-
-    stop_proxy() {
-        if [[ -f "''${PROXY_PID_FILE}" ]] && kill -0 "$(cat "''${PROXY_PID_FILE}")" 2>/dev/null; then
-            kill "$(cat "''${PROXY_PID_FILE}")"
-            rm -f "''${PROXY_PID_FILE}"
-        fi
-    }
 
     start_server() {
         local model_path="''$1"
@@ -170,11 +132,8 @@ let
         local pid=''$!
         echo "''${pid}" >"''${LLAMA_PID_FILE}"
 
-        # Запускаем прокси после того как llama-server отвечает
-        start_proxy
-
         for i in $(seq 1 ''${timeout}); do
-            if curl -sf "http://''${HOST}:''${PROXY_PORT}/health" >/dev/null 2>&1; then
+            if curl -sf "http://''${HOST}:''${LLAMA_PORT}/health" >/dev/null 2>&1; then
                 echo "Готово. API: http://''${HOST}:''${PROXY_PORT}/v1"
                 echo "Лог: tail -f ''${LOG_FILE}"
                 return 0
@@ -185,7 +144,6 @@ let
         echo "Сервер не запустился за ''${timeout} сек. Лог:" >&2
         tail -20 "''${LOG_FILE}" >&2
         kill "''${pid}" 2>/dev/null || true
-        stop_proxy
         rm -f "''${LLAMA_PID_FILE}"
         exit 1
     }
@@ -204,8 +162,6 @@ let
     }
 
     stop_server() {
-        # Останавливаем прокси
-        stop_proxy
         # Останавливаем llama-server
         if [[ -f "''${LLAMA_PID_FILE}" ]] && kill -0 "$(cat "''${LLAMA_PID_FILE}")" 2>/dev/null; then
             kill "$(cat "''${LLAMA_PID_FILE}")"
@@ -240,9 +196,8 @@ let
         else
             echo "llama-server: остановлен"
         fi
-        if [[ -f "''${PROXY_PID_FILE}" ]] && kill -0 "$(cat "''${PROXY_PID_FILE}")" 2>/dev/null; then
-            echo "proxy: запущен (PID: $(cat "''${PROXY_PID_FILE}"), порт ''${PROXY_PORT})"
-            running=true
+        if "''${ss_cmd}" -ltn "sport = :''${PROXY_PORT}" 2>/dev/null | grep -q ":''${PROXY_PORT}"; then
+            echo "proxy: запущен (порт ''${PROXY_PORT})"
         else
             echo "proxy: остановлен"
         fi
