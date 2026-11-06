@@ -50,7 +50,7 @@ immutability=1
 plugin=org.kde.plasma.icontasks
 
 [Containments][118][Applets][120][Configuration][General]
-launchers=applications:kitty.desktop,preferred://filemanager,applications:obsidian.desktop,applications:librewolf.desktop,applications:steam.desktop,applications:org.telegram.desktop.desktop,file:///var/lib/flatpak/exports/share/applications/dev.vencord.Vesktop.desktop
+launchers=applications:kitty.desktop,preferred://filemanager,applications:obsidian.desktop,applications:librewolf.desktop,applications:steam.desktop,applications:org.telegram.desktop.desktop,applications:vesktop.desktop
 
 [Containments][118][General]
 AppletOrder=119;120

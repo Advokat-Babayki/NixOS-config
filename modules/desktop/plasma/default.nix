@@ -30,6 +30,7 @@ let
     "kwinrc"
     "kglobalshortcutsrc"
     "plasmashellrc"
+    "plasmarc"
     "plasma-org.kde.plasma.desktop-appletsrc"
     "plasmaparc"
     "plasmanotifyrc"
