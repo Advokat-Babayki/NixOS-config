@@ -19,13 +19,16 @@
 | Throne (вендорная копия unstable-модуля) | `modules/apps/throne/upstream-module.nix` |
 | Steam, GameMode, nix-ld | `modules/apps/gaming.nix` |
 | fish (система + shell + HM) | `modules/apps/fish.nix` |
-| git, kitty, alacritty (HM) | `modules/home/{git,kitty,alacritty}.nix` |
+| git, vim, kitty, alacritty (HM) | `modules/home/{git,vim,kitty,alacritty}.nix` |
 | opencode v2 (пин сборки + скрипт подтяжки + конфиг + плагины) | `modules/home/opencode/` |
+| FreeDeepseekAPI (пин сборки + патчи + user-юнит) | `modules/apps/free-deepseek-api/` |
+| llama.cpp (локальный сервер + прокси + local-llm) | `modules/apps/llama-cpp/default.nix` |
 | syncthing (системный пакет + user-юнит) | `modules/apps/syncthing.nix` |
 | Speech Note (ручной flatpak) | `modules/home/speech-note.nix` |
 | Учётка, группы | `modules/home/account.nix` |
 | openssh-клиент (сервер выключен, пакет через corePackages) | `programs.ssh` (модуль nixpkgs) |
 | tailscale, docker, avahi, fstrim, ananicy-cpp, flatpak, journald | `hosts/thinkpad/services.nix` |
+| Вентилятор (`cooller` + `thinkpad_acpi`) | `hosts/thinkpad/cooller.nix` |
 | tuned, upower | `hosts/thinkpad/tuned.nix` |
 | zram, earlyoom, sysctl | `modules/memory.nix` |
 | NetworkManager, файрвол, rtw88 | `modules/networking.nix` |
@@ -34,7 +37,7 @@
 | Шрифты | `modules/fonts.nix` |
 | Plasma (HM), SDDM-тема, desktop-база | `modules/desktop/plasma/`, `modules/desktop/sddm/`, `modules/desktop/default.nix` |
 | AMD-графика, firmware | `modules/hardware/` |
-| Ядро (`pkgs.unstable.linuxPackages_latest`) | `hosts/thinkpad/kernel.nix` |
+| Ядро (`pkgs.linuxPackages_latest` из 26.05) | `hosts/thinkpad/kernel.nix` |
 | Параметры ядра (митигации включены, `mitigations=off` убран) | `hosts/thinkpad/hardware.nix` |
 | unstable-оверлей | `modules/unstable.nix` |
 | Мелкие утилиты без настроек | `hosts/thinkpad/packages.nix` |
@@ -47,7 +50,7 @@
 | Только HM-настройки | `modules/home/<имя>.nix`, импорт в `modules/home/user.nix` |
 | Настройку этой машины | `hosts/thinkpad/<имя>.nix`, импорт в `hosts/thinkpad/default.nix` |
 | Утилиту без настроек | `hosts/thinkpad/packages.nix` |
-| Пакет из unstable | В `modules/unstable.nix`: поле в `unstable = {...}` + подмена `имя = final.unstable.имя`. Ядро — только через `pkgs.unstable.linuxPackages_latest`, глобальный `linuxPackages_latest` не подменять |
+| Пакет из unstable | В `modules/unstable.nix`: подмена `имя = unstableFull.имя` |
 | Файл, который Plasma пишет сама | `modules/desktop/plasma/assets/` |
 
 Исключения: `modules/desktop/plasma/` — пользовательский модуль, хотя

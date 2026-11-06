@@ -18,7 +18,7 @@
     uid = 1000;
     description = "advokat-Babayki";
     # linger — демон пользователя живёт и до входа в графическую сессию.
-    # Нужен syncthing (home/sync.nix): синхронизация стартует сразу после
+    # Нужен syncthing (modules/apps/syncthing.nix): синхронизация стартует сразу после
     # загрузки, а не после логина в Plasma.
     linger = true;
     # wheel — sudo; video/audio — устройства; networkmanager — сеть;

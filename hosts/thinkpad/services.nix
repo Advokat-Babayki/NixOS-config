@@ -2,7 +2,7 @@
 #
 # Профили питания вынесены в tuned.nix, память и своп — в
 # modules/memory.nix, пользовательские службы (syncthing) — в
-# modules/home/sync.nix. Здесь только то, что больше нигде не описано.
+# modules/apps/syncthing.nix. Здесь только то, что больше нигде не описано.
 
 {
   lib,
@@ -56,7 +56,7 @@
   services.flatpak.enable = true;
 
   # Синхронизация файлов (syncthing) намеренно не здесь: это
-  # пользовательский сервис, он описан в modules/home/sync.nix.
+  # пользовательский сервис, он описан в modules/apps/syncthing.nix.
   # Синхронизацию времени обслуживает systemd-timesyncd, он включён
   # по умолчанию.
 
