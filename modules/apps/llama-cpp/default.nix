@@ -115,21 +115,13 @@ let
             exit 1
         fi
 
-        # Если llama-порт занят — пробуем освободить
-        if "''${ss_cmd}" -ltn "sport = :''${LLAMA_PORT}" 2>/dev/null | grep -q ":''${LLAMA_PORT}"; then
-            echo "Порт ''${LLAMA_PORT} занят, освобождаю..." >&2
-            "''${fuser_cmd}" -k "''${LLAMA_PORT}/tcp" 2>/dev/null || true
-            wait_port_free "''${LLAMA_PORT}" || { echo "Не удалось освободить порт ''${LLAMA_PORT}" >&2; exit 1; }
-        fi
-
-        if [[ -f "''${LLAMA_PID_FILE}" ]] && kill -0 "$(cat "''${LLAMA_PID_FILE}")" 2>/dev/null; then
-            echo "Сервер уже запущен (PID: $(cat "''${LLAMA_PID_FILE}")). Сначала: local-llm stop" >&2
-            exit 1
+        if [[ -f "''${LLAMA_PID_FILE}" ]] || "''${ss_cmd}" -ltn "sport = :''${LLAMA_PORT}" 2>/dev/null | grep -q ":''${LLAMA_PORT}"; then
+            stop_server >/dev/null
         fi
 
         echo "Запускаю ''${label} на ''${HOST}:''${PROXY_PORT}/v1 (llama на ''${LLAMA_PORT})..."
         # stdin из /dev/null — иначе сервер умирает при закрытии терминала
-        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 8192 --threads 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --no-mmap < /dev/null >>"''${LOG_FILE}" 2>&1 &
+        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 8192 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto < /dev/null >>"''${LOG_FILE}" 2>&1 &
         local pid=''$!
         echo "''${pid}" >"''${LLAMA_PID_FILE}"
 
