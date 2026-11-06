@@ -9,18 +9,18 @@
 +const MALFORMED_CAPTURE_PATH = process.env.DEEPSEEK_CAPTURE_MALFORMED || '';
 +function captureMalformedToolMarkup(kind, content, extra = {}) {
 +    if (!MALFORMED_CAPTURE_PATH || !content) return;
-+    try {
-+        fs.mkdirSync(path.dirname(MALFORMED_CAPTURE_PATH), { recursive: true });
-+        fs.appendFileSync(MALFORMED_CAPTURE_PATH, JSON.stringify({
-+            ts: new Date().toISOString(),
-+            kind,
-+            length: String(content).length,
-+            ...extra,
-+            content: String(content).slice(0, 20000),
-+        }) + '\n', { mode: 0o600 });
-+    } catch (e) {
-+        console.error(`[DS-API] Could not capture malformed markup: ${e.message}`);
-+    }
++    const line = JSON.stringify({
++        ts: new Date().toISOString(),
++        kind,
++        length: String(content).length,
++        ...extra,
++        content: String(content).slice(0, 20000),
++    }) + '\n';
++    fs.promises.mkdir(path.dirname(MALFORMED_CAPTURE_PATH), { recursive: true })
++        .then(() => fs.promises.stat(MALFORMED_CAPTURE_PATH).catch(() => ({ size: 0 })))
++        .then(st => st.size < 10 * 1024 * 1024 &&
++            fs.promises.appendFile(MALFORMED_CAPTURE_PATH, line, { mode: 0o600 }))
++        .catch(e => console.error(`[DS-API] Could not capture malformed markup: ${e.message}`));
 +}
 +
  // Real environment variables always win over .env.
