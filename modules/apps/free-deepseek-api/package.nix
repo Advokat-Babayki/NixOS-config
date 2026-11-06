@@ -111,6 +111,7 @@ stdenv.mkDerivation (finalAttrs: {
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME"
     $out/bin/free-deepseek-api-auth --status >/dev/null
+    ${nodejs}/bin/node --test $out/share/free-deepseek-api/tests/*.test.js
   '';
 
   meta = with lib; {

@@ -30,3 +30,35 @@
      }
  
      const decodedBody = decodeDsmlValue(body).trim();
+--- a/tests/unit.test.js
++++ b/tests/unit.test.js
+@@ -1022,4 +1022,29 @@
+   assert.match(unit, /^Restart=on-failure$/m);
+   // Node's JIT needs writable+executable memory.
+   assert.doesNotMatch(unit, /^MemoryDenyWriteExecute=true$/m);
+ });
++
++test('parseToolCall handles patched DSML calls alias, bare close tags, flat tool_call, unwrapped invoke arguments, and truncated JSON', () => {
++  const callsAlias = serverInternals.parseToolCall(
++    '<｜｜DSML｜｜ calls><｜｜DSML｜｜ invoke name="read"><｜｜DSML｜｜ parameter name="path">/a</｜｜DSML｜｜ parameter></｜｜DSML｜｜></｜｜DSML｜｜>'
++  );
++  assert.deepEqual(callsAlias, { name: 'read', arguments: '{"path":"/a"}' });
++
++  const bareOuterClose = serverInternals.parseToolCall(
++    '<｜DSML｜tool_calls><｜DSML｜invoke name="read"><｜DSML｜parameter name="path">/b</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜>'
++  );
++  assert.deepEqual(bareOuterClose, { name: 'read', arguments: '{"path":"/b"}' });
++
++  const flatCall = serverInternals.parseToolCall(
++    '<｜tool_call><｜parameter name="name">shell</｜parameter><｜parameter name="arguments">{"command":"ls"}</｜parameter></｜DSML｜>'
++  );
++  assert.deepEqual(flatCall, { name: 'shell', arguments: '{"command":"ls"}' });
++
++  const unwrappedInvoke = serverInternals.parseToolCall(
++    '<｜DSML｜tool_calls><｜DSML｜invoke name="shell"><｜DSML｜parameter name="arguments">{"command":"pwd"}</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜tool_calls>'
++  );
++  assert.deepEqual(unwrappedInvoke, { name: 'shell', arguments: '{"command":"pwd"}' });
++
++  const truncatedJson = serverInternals.parseToolCall('{"tool_call":{"name":"read","arguments":{"path":"/c"}}');
++  assert.deepEqual(truncatedJson, { name: 'read', arguments: '{"path":"/c"}' });
++});
