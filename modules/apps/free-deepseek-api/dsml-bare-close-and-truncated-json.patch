@@ -2,7 +2,7 @@
 +++ b/server.js
 @@ -1276,6 +1276,10 @@
      }
-     token = token.replace(/^DSML(?=(?:tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b)/i, '');
+     token = token.replace(/^DSML(?=(?:tool[\s_-]*calls|function[\s_-]*calls|invoke|parameter)\b)/i, '');
  
 +    // A bare `</|DSML|>` carries no element name; inside an invoke it can only
 +    // close that invoke. DeepSeek emits this instead of `</invoke>`.
@@ -10,7 +10,7 @@
 +
      if (!closing && /^name\s*=/i.test(token)) return `<direct ${token}>`;
  
-     const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b([\s\S]*)$/i);
+     const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|invoke|parameter)\b([\s\S]*)$/i);
 @@ -1291,7 +1295,13 @@
  function normalizeToolMarkupTags(text) {
      const withAsciiAngles = String(text || '').replace(/＜/g, '<').replace(/＞/g, '>');

@@ -10,7 +10,7 @@
          closing = true;
          token = token.substring(1).trim();
      }
--    token = token.replace(/^DSML(?=(?:tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b)/i, '');
+-    token = token.replace(/^DSML(?=(?:tool[\s_-]*calls|function[\s_-]*calls|invoke|parameter)\b)/i, '');
 +    token = token.replace(/^DSML(?=(?:tool[\s_-]*calls?|function[\s_-]*calls?|calls|invoke|parameter)\b)/i, '');
  
      // A bare `</|DSML|>` carries no element name; inside an invoke it can only
@@ -19,11 +19,11 @@
  
      if (!closing && /^name\s*=/i.test(token)) return `<direct ${token}>`;
  
--    const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b([\s\S]*)$/i);
+-    const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|invoke|parameter)\b([\s\S]*)$/i);
 +    const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls?|function[\s_-]*calls?|calls|invoke|parameter)\b([\s\S]*)$/i);
      if (!semantic) return null;
      const localName = semantic[1].replace(/[\s_-]/g, '').toLowerCase();
--    const canonicalName = localName === 'toolcalls' || localName === 'functioncalls' || localName === 'calls'
+-    const canonicalName = localName === 'toolcalls' || localName === 'functioncalls'
 +    const canonicalName = localName === 'toolcalls' || localName === 'toolcall' || localName === 'functioncalls' || localName === 'functioncall' || localName === 'calls'
          ? 'tool_calls'
          : localName;

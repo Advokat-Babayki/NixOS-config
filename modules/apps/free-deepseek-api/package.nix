@@ -58,7 +58,6 @@ stdenv.mkDerivation (finalAttrs: {
   # падали на мёртвом аккаунте. Теперь это 401 с переключением на живой.
   patches = [
     ./tool-call-repairs.patch
-    ./dsml-calls-alias.patch
     ./dsml-bare-close-and-truncated-json.patch
     ./dsml-flat-tool-call.patch
     ./dsml-invoke-arguments-unwrap.patch
