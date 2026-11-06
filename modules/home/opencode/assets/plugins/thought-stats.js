@@ -74,7 +74,9 @@ function rewriteBody(body) {
         }
       }
     }
-    const rc = parsed?.choices?.[0]?.delta?.reasoning_content;
+    const choice = parsed?.choices?.[0];
+    const delta = choice?.delta;
+    const rc = delta?.reasoning_content;
     if (typeof rc === "string" && rc.length > 0) {
       if (!burst) {
         burst = { template: parsed, held: [], text: "" };
@@ -82,6 +84,16 @@ function rewriteBody(body) {
       }
       burst.held.push(`${block}\n\n`);
       burst.text += rc;
+      return;
+    }
+    if (
+      burst &&
+      !block.includes("[DONE]") &&
+      !delta?.content &&
+      !delta?.tool_calls &&
+      !choice?.finish_reason
+    ) {
+      burst.held.push(`${block}\n\n`);
       return;
     }
     flushBurst(controller);
@@ -94,15 +106,15 @@ function rewriteBody(body) {
         const { done, value } = await reader.read();
         if (done) break;
         tail += decoder.decode(value, { stream: true });
-        let idx;
-        while ((idx = tail.indexOf("\n\n")) !== -1) {
-          const block = tail.slice(0, idx);
-          tail = tail.slice(idx + 2);
+        let match;
+        while ((match = /\r?\n\r?\n/.exec(tail)) !== null) {
+          const block = tail.slice(0, match.index);
+          tail = tail.slice(match.index + match[0].length);
           handleBlock(controller, block);
         }
       }
       tail += decoder.decode();
-      if (tail.trim()) handleBlock(controller, tail.replace(/\n+$/, ""));
+      if (tail.trim()) handleBlock(controller, tail.replace(/(?:\r?\n)+$/, ""));
       flushBurst(controller);
       controller.close();
     } catch (error) {
