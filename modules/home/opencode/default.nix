@@ -86,6 +86,9 @@ in
   xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
     "$schema" = "https://opencode.ai/config.json";
     update = "disable";
+    # Заголовки сессий генерирует веб-модель: локальная на 6k-промпте
+    # занимает минуты и конкурирует с основным запросом за CPU.
+    small_model = "free-deepseek/deepseek-chat";
     plugins = [
       "${opencode-mem}/lib/node_modules/opencode-mem"
       "${ponytail}/.opencode/plugins"
@@ -123,6 +126,9 @@ in
         settings = {
           baseURL = "http://127.0.0.1:8080/v1";
           apiKey = "local";
+          # Обработка 6k-промпта на CPU идёт ~10 мин (8B — дольше);
+          # дефолтный headerTimeout (5 мин) обрывает соединение до первого байта.
+          headerTimeout = 1800000;
         };
         models = {
           # Единый универсальный эндпоинт — модель подставляется сервером (та, что сейчас загружена)
