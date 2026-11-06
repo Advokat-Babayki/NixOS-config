@@ -34,6 +34,7 @@ let
       const proxyPort = ${toString proxyPort};
 
       const server = http.createServer((req, res) => {
+        req.setEncoding("utf8");
         let body = "";
         req.on("data", chunk => { body += chunk; });
         req.on("end", () => {
@@ -75,7 +76,7 @@ let
         });
       });
 
-      server.listen(proxyPort, () => console.log("Strip-tools proxy on 127.0.0.1:" + proxyPort + " -> llama.cpp on " + llamaPort));
+      server.listen(proxyPort, "127.0.0.1", () => console.log("Strip-tools proxy on 127.0.0.1:" + proxyPort + " -> llama.cpp on " + llamaPort));
     '
   '';
 
