@@ -84,8 +84,8 @@
         set -g fish_greeting ""
 
         # Функция music (портировано из ~/.config/fish/functions/music.fish)
-        function music --description 'alias music=mpv --no-video --volume=50 --shuffle --loop-playlist ./NAS/Music'
-            mpv --no-video --volume=50 --shuffle --loop-playlist ./NAS/Music $argv
+        function music --description 'alias music=mpv --no-video --volume=50 --shuffle --loop-playlist ~/NAS/Music'
+            mpv --no-video --volume=50 --shuffle --loop-playlist ~/NAS/Music $argv
         end
       '';
 
