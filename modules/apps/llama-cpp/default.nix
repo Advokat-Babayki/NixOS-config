@@ -106,9 +106,6 @@ let
         local label="''$2"
         # 8B модели нужны ~2-3 мин на warmup, даём запас
         local timeout=180
-        if [[ "''${model_path}" == *"8B"* ]] || [[ "''${model_path}" == *"8b"* ]]; then
-            timeout=180
-        fi
 
         if [[ ! -f "''${model_path}" ]]; then
             echo "Модель не найдена: ''${model_path}" >&2
@@ -270,7 +267,7 @@ in
         StandardInput = "null";
         Restart = "always";
         RestartSec = 5;
-        MemoryLimit = "512M";
+        MemoryMax = "512M";
       };
       Install.WantedBy = [ "default.target" ];
     };
