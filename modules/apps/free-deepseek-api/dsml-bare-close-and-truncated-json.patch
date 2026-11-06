@@ -11,7 +11,21 @@
      if (!closing && /^name\s*=/i.test(token)) return `<direct ${token}>`;
  
      const semantic = token.match(/^(?:(?:[A-Za-z_][\w.-]*):)?(tool[\s_-]*calls|function[\s_-]*calls|calls|invoke|parameter)\b([\s\S]*)$/i);
-@@ -1517,6 +1521,31 @@
+@@ -1291,7 +1295,13 @@
+ function normalizeToolMarkupTags(text) {
+     const withAsciiAngles = String(text || '').replace(/＜/g, '<').replace(/＞/g, '>');
++    let openInvoke = false;
+     return withAsciiAngles.replace(/<([^<>]{0,1024})>/g, (whole, rawTag) => {
+         const canonical = canonicalizeToolMarkupTag(rawTag);
++        if (canonical && /^<invoke\b/i.test(canonical) && !canonical.endsWith('/>')) openInvoke = true;
++        else if (canonical === '</invoke>') {
++            if (!openInvoke && !/invoke/i.test(rawTag)) return '</tool_calls>';
++            openInvoke = false;
++        }
+         return canonical || whole;
+     });
+ }
+@@ -1517,6 +1526,31 @@
      return String(text || '').replace(new RegExp(CODE_FENCE_RE.source, 'g'), (whole, ticks, language) => (isJsonFenceLanguage(language) ? whole : '\n'));
  }
  
