@@ -20,12 +20,7 @@
         };
       in
       {
-        unstable = {
-          opencode = unstableFull.opencode;
-          throne = unstableFull.throne;
-        };
-        opencode = final.unstable.opencode;
-        throne = final.unstable.throne;
+        throne = unstableFull.throne;
       })
   ];
 }
