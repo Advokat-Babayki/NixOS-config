@@ -30,7 +30,6 @@ in
       neovim
       micro
       vim
-      nano
       tmux
       yazi
       ffmpeg
@@ -55,12 +54,7 @@ in
       ripgrep
       ripgrep-all
       tree
-      ncurses
-      which
       file
-      man
-      less
-      gawk
       gh
       git-lfs
       lazygit
@@ -71,23 +65,16 @@ in
       smartmontools
       hwinfo
       efibootmgr
-      dosfstools
-      exfatprogs
-      btrfs-progs
-      cryptsetup
       powertop
       stress-ng
 
       # --- Сеть ---
-      iproute2
-      iputils
       # bind (named) убран: services.bind выключен, для диагностики
       # хватает dnsutils (dig/host).
       dnsutils
       mtr
       nmap
       tcpdump
-      netcat
       # tailscale даёт services.tailscale, openssh-клиент — programs.ssh
       # через corePackages (сервер выключен): явные копии убраны.
       iperf3
@@ -165,7 +152,6 @@ in
       jmtpfs
       android-tools
       scrcpy
-      obexftp
 
       # --- Печать и сканирование ---
       # Принтера нет: cups/hplip удалены, services.printing выключена.
@@ -205,13 +191,11 @@ in
       # earlyoom и docker дают services.earlyoom/virtualisation.docker
       # (тот же outPath) — явные копии убраны.
       # syncthing — в modules/home/sync.nix вместе с юнитом.
-      flatpak
       # fwupd даёт services.fwupd (включает plasma6-модуль, тот же
       # outPath) — явная копия убрана.
       _7zz
       unrar
       unzip
-      rsync
       # trash-cli: команда tresh в fish (modules/apps/fish.nix) кладёт
       # файлы в корзину freedesktop, её же показывает Dolphin.
       trash-cli
