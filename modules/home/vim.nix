@@ -1,8 +1,7 @@
 # vim: подсветка синтаксиса и базовые настройки для кода.
 #
-# Пакет vim ставится системно (hosts/thinkpad/packages.nix), но без
-# ~/.vimrc он запускается в compatible-режиме и не включает syntax.
 # Home Manager собирает vim с готовым vimrc через programs.vim.
+# Отдельный неконфигурированный pkgs.vim в packages.nix не нужен.
 
 {
   lib,

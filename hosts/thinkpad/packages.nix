@@ -24,12 +24,11 @@ in
     with pkgs;
     [
       # --- Оболочки и редакторы ---
-      # fish, git, kitty, alacritty дают programs.fish (системный и HM)
-      # и HM-модули git/kitty/alacritty (тот же outPath) — явные копии
+      # fish, git, kitty, alacritty, vim дают programs.fish (системный и HM)
+      # и HM-модули git/kitty/alacritty/vim — явные копии
       # убраны. Терминалы без своих HM-модулей остались ниже.
       neovim
       micro
-      vim
       tmux
       yazi
       ffmpeg
