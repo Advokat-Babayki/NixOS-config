@@ -154,10 +154,15 @@ in
   # текста на Wayland, поэтому попап вылезал после каждой диктовки.
   # Гасим попапы и историю только у этого сервиса: screencast-ошибки
   # портала тоже пропадут, других событий у него нет.
+  #
+  # ГРАБЛИ (проверено): plasmashell не перечитывает plasmanotifyrc на ходу —
+  # запись через kwriteconfig6 --notify при живом демоне попап не убирает.
+  # Настройка вступает в силу после перезапуска plasmashell, то есть при
+  # следующем входе в сессию.
   home.activation.plasmaPortalNotifications = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
-      --group Services --group xdg-desktop-portal-kde --key ShowPopups --type bool false --notify
+      --group Services --group xdg-desktop-portal-kde --key ShowPopups --type bool false
     ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
-      --group Services --group xdg-desktop-portal-kde --key ShowInHistory --type bool false --notify
+      --group Services --group xdg-desktop-portal-kde --key ShowInHistory --type bool false
   '';
 }
