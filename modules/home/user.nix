@@ -17,6 +17,8 @@
     ./alacritty.nix
     # Голосовой ввод: Speech Note (Flatpak из Flathub).
     ./speech-note.nix
+    # Голосовой ввод: Hex (локальная диктовка, флейк anoma.ly/hex).
+    ./hex.nix
     # Глобальный промпт opencode.
     ./opencode
     # Оформление и поведение Plasma, перенесённые с CachyOS.
