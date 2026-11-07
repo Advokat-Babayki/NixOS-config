@@ -4,10 +4,12 @@
 #   hex model install
 # Обновляется вместе с флейком (hex.input), а не самим приложением.
 
-{ ... }:
+{ hexPackage, ... }:
 
 {
   programs.hex = {
+    # Пакет собирается в flake.nix: rustc из unstable, nixpkgs системный.
+    package = hexPackage;
     enable = true;
     # Пользовательский systemd-юнит стартует вместе с графической сессией.
     autostart = true;
