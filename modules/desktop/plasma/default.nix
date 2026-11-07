@@ -146,4 +146,18 @@ in
     ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
       --group General --key popupDuration 1
   '';
+
+  # ---- Уведомление портала о «удалённом сеансе» ----
+  # KDE на каждый восстановленный сеанс RemoteDesktop показывает попап
+  # «Удалённо управляемый сеанс начат» (xdg-desktop-portal-kde,
+  # событие remotedesktopstarted). Hex использует этот портал для вставки
+  # текста на Wayland, поэтому попап вылезал после каждой диктовки.
+  # Гасим попапы и историю только у этого сервиса: screencast-ошибки
+  # портала тоже пропадут, других событий у него нет.
+  home.activation.plasmaPortalNotifications = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
+      --group Services --group xdg-desktop-portal-kde --key ShowPopups --type bool false --notify
+    ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
+      --group Services --group xdg-desktop-portal-kde --key ShowInHistory --type bool false --notify
+  '';
 }
