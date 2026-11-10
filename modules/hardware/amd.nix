@@ -17,6 +17,12 @@
     enable = true;
     # 32-битная поддержка: Steam, Wine, старые игры.
     enable32Bit = true;
+    # OpenCL для hashcat (перебор WPA-хешей на Vega 10).
+    # clr — сам рантайм, clr.icd — описание ICD для загрузчика OpenCL.
+    extraPackages = with pkgs; [
+      rocmPackages.clr
+      rocmPackages.clr.icd
+    ];
   };
 
   # ---- Драйвер amdgpu ----

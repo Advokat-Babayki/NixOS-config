@@ -74,6 +74,9 @@ in
       mtr
       nmap
       tcpdump
+      # hashcat: перебор WPA-хешей (mode 22000), GPU через ROCm OpenCL
+      # из modules/hardware/amd.nix.
+      hashcat
       # tailscale даёт services.tailscale, openssh-клиент — programs.ssh
       # через corePackages (сервер выключен): явные копии убраны.
       iperf3
@@ -178,6 +181,9 @@ in
 
       # --- Электроника и хобби ---
       arduino-ide
+      # arduino-cli: сборка и прошивка скетчей ESP32 без GUI (arduino-ide
+      # в 26.05 ставит только Electron-обёртку, CLI внутри нет).
+      arduino-cli
       esptool
       mosquitto
       bastet
