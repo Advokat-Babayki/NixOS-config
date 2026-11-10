@@ -77,6 +77,8 @@ in
       # hashcat: перебор WPA-хешей (mode 22000), GPU через ROCm OpenCL
       # из modules/hardware/amd.nix.
       hashcat
+      # hcxtools: hcxpcapngtool конвертирует .pcap в .hc22000.
+      hcxtools
       # tailscale даёт services.tailscale, openssh-клиент — programs.ssh
       # через corePackages (сервер выключен): явные копии убраны.
       iperf3
