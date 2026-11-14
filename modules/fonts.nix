@@ -17,6 +17,14 @@
     noto-fonts-cjk-sans # китайский/японский/корейский — нужен для CJK-текста
     noto-fonts-color-emoji # эмодзи в мессенджерах и консоли
     nerd-fonts.jetbrains-mono # иконки в промпте fish, конфигах терминалов
+
+    # Шрифты MS: без них .docx из вуза и офиса открывается чужими
+    # начертаниями — WordCraft подставляет Source Serif вместо Times New
+    # Roman, и вёрстка курсовой (ГОСТ, Times New Roman 14) съезжает.
+    # corefonts — Times New Roman, Arial, Courier New, Georgia, Verdana;
+    # vista-fonts — Calibri, Cambria, Consolas (темы Word 2007+).
+    corefonts
+    vista-fonts
   ];
 
   # Fontconfig подхватывает шрифты из /run/current-system/sw/share/fonts,

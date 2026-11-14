@@ -94,10 +94,19 @@ buildNpmPackage (finalAttrs: {
 
   # Машина одна: x86_64-linux. Чужие бинарники onnxruntime (darwin/win32/
   # linux-arm64, ~250 МБ) в замыкании не нужны.
+  #
+  # Русская локаль веб-морды: апстрим ru не содержит, а словарь зашит в
+  # минифицированный dist/web/assets/index-*.js. Скрипт вставляет перевод
+  # по якорю en:{"tab-stats": (проверен в 2.32.0 и 2.42.0) — он не зависит
+  # от хеша файла и имени минифицированной переменной. Ключи, добавленные
+  # в будущих версиях, остаются английскими (штатный fallback апстрима);
+  # пропавший якорь валит сборку, а не отдаёт молча полуанглийский UI.
   postInstall = ''
     rm -rf $out/lib/node_modules/opencode-mem/node_modules/onnxruntime-node/bin/napi-v6/darwin
     rm -rf $out/lib/node_modules/opencode-mem/node_modules/onnxruntime-node/bin/napi-v6/win32
     rm -rf $out/lib/node_modules/opencode-mem/node_modules/onnxruntime-node/bin/napi-v6/linux/arm64
+
+    node ${./inject-ru.mjs} "$out/lib/node_modules/opencode-mem/dist/web" ${./ru.json}
   '';
 
   meta = with lib; {

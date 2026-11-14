@@ -19,7 +19,10 @@
 #   free-deepseek-sessions.js — каждому сеансу opencode свой чат
 #                               в веб-чате DeepSeek;
 #   thought-stats.js          — расход размышлений («N words · ~M tokens»)
-#                               в заголовке блока «Thought».
+#                               в заголовке блока «Thought»;
+#   deepseek-peak/            — плашка «DEEPSEEK PEAK» с обратным отсчётом
+#                               в окна пиковых цен DeepSeek (пн-пт 01:00-04:00
+#                               и 06:00-10:00 UTC — на Go токены стоят вдвое).
 #
 # Плагин ponytail (@dietrichgebert/ponytail) идёт из Nix-сборки
 # (modules/home/opencode/plugins/ponytail/): подмешивает в системный
@@ -54,6 +57,52 @@ let
   # (modules/apps/wordcraft), поэтому путь к бинарю известен на сборке
   # и не зависит от PATH сеанса.
   wordcraft = pkgs.callPackage ../../apps/wordcraft/package.nix { };
+
+  # Озвучка ответов. Стоковый пакет тянет torch через withTrain
+  # (closure 2.6 ГиБ); без train/http/alignment — 839 МиБ, torch нет.
+  piper = pkgs.piper-tts.override {
+    withTrain = false;
+    withHTTP = false;
+    withAlignment = false;
+  };
+
+  # Piper ищет конфиг только рядом с моделью (<model>.onnx.json),
+  # ключ -c он разбирает, но не использует. Проверено запуском.
+  piperVoice = pkgs.runCommand "piper-voice-ru-irina-medium" { } ''
+    mkdir -p $out
+    cp ${pkgs.fetchurl {
+      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx";
+      hash = "sha256-j/OCEtI9owC743BcZF5uW5R18L/eAVWOsXgT4irKqqo=";
+    }} $out/ru_RU-irina-medium.onnx
+    cp ${pkgs.fetchurl {
+      url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx.json";
+      hash = "sha256-wuwouzjitZ6TuVmz5ANIwa/rvScvMP7V1BIF0I6Yqdc=";
+    }} $out/ru_RU-irina-medium.onnx.json
+  '';
+
+  # Пути к бинарям фиксируются на сборке: окно opencode может быть
+  # запущено не из login-shell, и PATH сеанса не гарантирован.
+  speak = pkgs.writeShellApplication {
+    name = "opencode-speak";
+    text = ''
+      export PIPER=${piper}/bin/piper
+      export PW_PLAY=${pkgs.pipewire}/bin/pw-play
+      export VOICE=${piperVoice}/ru_RU-irina-medium.onnx
+      exec ${pkgs.python3}/bin/python3 ${./assets/tts/speak.py} "$@"
+    '';
+  };
+
+  ttsPlugin = pkgs.runCommand "opencode-tts-plugin" { } ''
+    mkdir -p $out
+    cp ${./assets/tts/index.js} $out/index.js
+    cp ${./assets/tts/package.json} $out/package.json
+    cp ${pkgs.writeText "tui.tsx" (
+      lib.replaceStrings
+      [ "@speak@" ]
+      [ "${speak}/bin/opencode-speak" ]
+      (builtins.readFile ./assets/tts/tui.tsx)
+    )} $out/tui.tsx
+  '';
 
   # Модель веб-чата DeepSeek для каталога opencode. Прокси держит промпт
   # до 1.2M символов (DEEPSEEK_MAX_PROMPT_CHARS). 256k контекста проверено
@@ -96,6 +145,7 @@ in
     plugins = [
       "${opencode-mem}/lib/node_modules/opencode-mem"
       "${ponytail}/.opencode/plugins"
+      "${ttsPlugin}"
     ];
     # WordCraft MCP: правка .docx командами (wordcraft-cli mcp, stdio).
     # Корни ФС дают агенту только папку курсовой: без них сервер откажет
@@ -166,6 +216,15 @@ in
     ./assets/plugins/free-deepseek-sessions.js;
   xdg.configFile."opencode/plugins/thought-stats.js".source =
     ./assets/plugins/thought-stats.js;
+  # Каталог, а не файл: у TUI-плагина два входа (index.js + tui.tsx),
+  # opencode грузит его как пакет через package.json exports.
+  xdg.configFile."opencode/plugins/deepseek-peak" = {
+    source = ./assets/deepseek-peak;
+    recursive = true;
+  };
 
-  home.packages = [ opencode-v2 ];
+  home.packages = [
+    opencode-v2
+    speak
+  ];
 }

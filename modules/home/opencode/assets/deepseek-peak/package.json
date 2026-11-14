@@ -1,0 +1,9 @@
+{
+  "name": "opencode-deepseek-peak",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./tui": "./tui.tsx"
+  }
+}
