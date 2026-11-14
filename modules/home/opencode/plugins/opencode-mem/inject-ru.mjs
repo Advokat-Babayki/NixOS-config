@@ -8,7 +8,7 @@
 // The dictionary is keyed by content, not by the minified variable name or
 // the asset hash, so a version bump keeps working. Missing keys stay English
 // at runtime (upstream fallback); a missing anchor fails the build loudly.
-import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -23,7 +23,9 @@ const fail = (msg) => {
   process.exit(1);
 };
 
-const bundle = readdirSync(join(webDir, "assets")).find((name) => /^index-.*\.js$/.test(name));
+const bundle = readdirSync(join(webDir, "assets")).find(
+  (name) => /^index-.*\.js$/.test(name) && !name.endsWith(".ru.js"),
+);
 if (!bundle) fail("no dist/web/assets/index-*.js found");
 const bundlePath = join(webDir, "assets", bundle);
 let js = readFileSync(bundlePath, "utf8");
@@ -113,17 +115,26 @@ const check = spawnSync(process.execPath, ["--input-type=module", "--check"], {
 });
 if (check.status !== 0) fail(`patched bundle is not valid JavaScript: ${check.stderr.trim()}`);
 
-writeFileSync(bundlePath, js);
+// Assets are served with "immutable" cache headers. Keep the URL stable and
+// the browser would reuse the cached English bundle after an update, so the
+// patched file gets a new name and index.html is repointed to it.
+const patchedBundle = bundle.replace(/\.js$/, ".ru.js");
+writeFileSync(join(webDir, "assets", patchedBundle), js);
+unlinkSync(bundlePath);
 
 const indexPath = join(webDir, "index.html");
 let html = readFileSync(indexPath, "utf8");
+const assetRef = `/assets/${bundle}`;
+if (!html.includes(assetRef)) fail(`index.html does not reference ${assetRef}`);
+html = html.replaceAll(assetRef, `/assets/${patchedBundle}`);
+
 const title = "OpenCode Memory Explorer";
 if (html.includes(`<title>${title}</title>`)) {
   html = html.replace(`<title>${title}</title>`, `<title>${ru["title"]}</title>`);
-  writeFileSync(indexPath, html);
 } else {
   console.warn("inject-ru: skipped index.html title (pattern not found)");
 }
+writeFileSync(indexPath, html);
 
 console.log(
   `inject-ru: ru keys=${Object.keys(ru).length}, missing=${missing.length}, extra=${extra.length}` +
