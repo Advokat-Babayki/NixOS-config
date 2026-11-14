@@ -46,6 +46,7 @@
     ../../modules/apps/syncthing.nix
     ../../modules/apps/free-deepseek-api
     ../../modules/apps/llama-cpp
+    ../../modules/apps/wordcraft
     ../../modules/fonts.nix
     ../../modules/home
   ];
