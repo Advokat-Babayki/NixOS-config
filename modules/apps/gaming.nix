@@ -35,6 +35,11 @@
 
     # LWJGL, GLFW и OpenAL подгружают X11, GL, шрифты и звук через dlopen.
     # Список дополняет библиотеки из модуля nixpkgs, а не заменяет их.
+    #
+    # wayland, libxkbcommon, libxcb, flite добавлены для скачанного
+    # Horizon (Rust-клиент): winit грузит Wayland/X11 через dlopen
+    # («The wayland library could not be loaded»), нативному narrator
+    # нужен libflite.so.1.
     libraries = with pkgs; [
       libx11
       libxext
@@ -45,6 +50,10 @@
       libxtst
       libxxf86vm
       libglvnd
+      wayland
+      libxkbcommon
+      libxcb
+      flite
       freetype
       fontconfig
       alsa-lib
