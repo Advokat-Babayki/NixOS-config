@@ -50,6 +50,11 @@ let
   # Точка входа — каталог .opencode/plugins (в нём index.js).
   ponytail = pkgs.callPackage ./plugins/ponytail { };
 
+  # wordcraft-cli для MCP-сервера: тот же пин, что в systemPackages
+  # (modules/apps/wordcraft), поэтому путь к бинарю известен на сборке
+  # и не зависит от PATH сеанса.
+  wordcraft = pkgs.callPackage ../../apps/wordcraft/package.nix { };
+
   # Модель веб-чата DeepSeek для каталога opencode. Прокси держит промпт
   # до 1.2M символов (DEEPSEEK_MAX_PROMPT_CHARS). 256k контекста проверено
   # 2026-10-23 на тестовом инстансе: compaction срабатывает на ~0.83M
@@ -92,6 +97,20 @@ in
       "${opencode-mem}/lib/node_modules/opencode-mem"
       "${ponytail}/.opencode/plugins"
     ];
+    # WordCraft MCP: правка .docx командами (wordcraft-cli mcp, stdio).
+    # Корни ФС дают агенту только папку курсовой: без них сервер откажет
+    # в любом файле, а без ограничения писал бы по всей домашней папке.
+    mcp.servers.wordcraft = {
+      type = "local";
+      command = [
+        "${wordcraft}/bin/wordcraft-cli"
+        "mcp"
+        "--automation-read-root"
+        "${config.home.homeDirectory}/Курсовая"
+        "--automation-write-root"
+        "${config.home.homeDirectory}/Курсовая"
+      ];
+    };
     providers = {
       free-deepseek = {
         name = "DeepSeek Web (FreeDeepseekAPI)";
