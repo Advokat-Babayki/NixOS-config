@@ -21,6 +21,8 @@
     ./hex.nix
     # Глобальный промпт opencode.
     ./opencode
+    # Симлинки шрифтов для WordCraft (он не читает fontconfig).
+    ./fonts.nix
     # Оформление и поведение Plasma, перенесённые с CachyOS.
     ../desktop/plasma
   ];
