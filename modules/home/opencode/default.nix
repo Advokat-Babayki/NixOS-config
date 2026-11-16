@@ -22,9 +22,11 @@
 #                               в заголовке блока «Thought»;
 #   deepseek-peak/            — плашка «DEEPSEEK PEAK» с обратным отсчётом
 #                               в окна пиковых цен DeepSeek (пн-пт 01:00-04:00
-#                               и 06:00-10:00 UTC — на Go токены стоят вдвое);
-#   message-edit/             — /rewrite и /rethink: подмена прошлых ответов
-#                               и размышлений только в исходящем запросе.
+#                               и 06:00-10:00 UTC — на Go токены стоят вдвое).
+#
+# message-edit идёт не из plugins/, а из assets/ через plugins в
+# opencode.json: из авто-папки серверная часть не подхватилась
+# (в логе reload нет loading plugin), из store-пути грузится.
 #
 # Плагин ponytail (@dietrichgebert/ponytail) идёт из Nix-сборки
 # (modules/home/opencode/plugins/ponytail/): подмешивает в системный
@@ -148,6 +150,7 @@ in
       "${opencode-mem}/lib/node_modules/opencode-mem"
       "${ponytail}/.opencode/plugins"
       "${ttsPlugin}"
+      "${./assets/message-edit}"
     ];
     # WordCraft MCP: правка .docx командами (wordcraft-cli mcp, stdio).
     # Корни ФС дают агенту только папку курсовой: без них сервер откажет
@@ -222,12 +225,6 @@ in
   # opencode грузит его как пакет через package.json exports.
   xdg.configFile."opencode/plugins/deepseek-peak" = {
     source = ./assets/deepseek-peak;
-    recursive = true;
-  };
-  # Правка прошлых ответов: серверный хук подменяет историю в исходящем
-  # запросе (в БД ничего не меняется), TUI-часть даёт /rewrite и /rethink.
-  xdg.configFile."opencode/plugins/message-edit" = {
-    source = ./assets/message-edit;
     recursive = true;
   };
 

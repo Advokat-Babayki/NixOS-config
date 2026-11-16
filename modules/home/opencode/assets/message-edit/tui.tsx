@@ -71,7 +71,18 @@ const preview = (value: string) => {
   return line.length > 72 ? `${line.slice(0, 71)}…` : line
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+const errorText = (error: unknown) => {
+  if (error instanceof Error) return error.message
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
+    const type = "type" in error && typeof error.type === "string" ? `${error.type}: ` : ""
+    return `${type}${error.message}`
+  }
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return String(error)
+  }
+}
 
 export default Plugin.define({
   id: "local.message-edit",
