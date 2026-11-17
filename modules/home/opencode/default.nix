@@ -62,6 +62,11 @@ let
   # и не зависит от PATH сеанса.
   wordcraft = pkgs.callPackage ../../apps/wordcraft/package.nix { };
 
+  # Серверная часть browse (расширение Chrome для агентов): тот же пин,
+  # что в home.packages ниже, поэтому путь к бинарю известен на сборке.
+  # В терминале нужен для `browse pair` (код пайринга в расширение).
+  browse = pkgs.callPackage ./browse/package.nix { };
+
   # Озвучка ответов. Стоковый пакет тянет torch через withTrain
   # (closure 2.6 ГиБ); без train/http/alignment — 839 МиБ, torch нет.
   piper = pkgs.piper-tts.override {
@@ -166,6 +171,17 @@ in
         "${config.home.homeDirectory}/Курсовая"
       ];
     };
+    # Browse MCP: вкладки настоящего Chrome (browse mcp, stdio). Relay
+    # поднимается сам на 127.0.0.1:19988; расширение парнится с ним
+    # кодом из `browse pair`. Relay видит по имени клиента, что это
+    # opencode, и отдаёт plain tools (navigate, snapshot, click...).
+    # Версии ставит nix, поэтому встроенное обновление не ставит новую
+    # версию, только сообщает агенту о ней.
+    mcp.servers.browse = {
+      type = "local";
+      command = [ "${browse}/bin/browse" "mcp" ];
+      environment.OPENCODE_BROWSER_AUTO_UPDATE = "notify";
+    };
     providers = {
       free-deepseek = {
         name = "DeepSeek Web (FreeDeepseekAPI)";
@@ -230,6 +246,8 @@ in
 
   home.packages = [
     opencode-v2
+    # browse в PATH: `browse pair` (пайринг расширения) и `browse status`.
+    browse
     speak
   ];
 }
