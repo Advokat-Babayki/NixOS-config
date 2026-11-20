@@ -22,7 +22,11 @@
 #                               в заголовке блока «Thought»;
 #   deepseek-peak/            — плашка «DEEPSEEK PEAK» с обратным отсчётом
 #                               в окна пиковых цен DeepSeek (пн-пт 01:00-04:00
-#                               и 06:00-10:00 UTC — на Go токены стоят вдвое).
+#                               и 06:00-10:00 UTC — на Go токены стоят вдвое);
+#   git-autocommit/           — в конце хода коммитит файлы, которые агент
+#                               изменил за ход; сообщение пишет модель сессии
+#                               по диффу. Выключается на репозиторий:
+#                               `git config opencode.autocommit false`.
 #
 # message-edit идёт не из plugins/, а из assets/ через plugins в
 # opencode.json: из авто-папки серверная часть не подхватилась
@@ -241,6 +245,12 @@ in
   # opencode грузит его как пакет через package.json exports.
   xdg.configFile."opencode/plugins/deepseek-peak" = {
     source = ./assets/deepseek-peak;
+    recursive = true;
+  };
+  # Каталог: сам плагин + git-часть + самопроверка (commit.test.js).
+  # Выключен в этом репозитории через `git config opencode.autocommit false`.
+  xdg.configFile."opencode/plugins/git-autocommit" = {
+    source = ./assets/plugins/git-autocommit;
     recursive = true;
   };
 
