@@ -54,6 +54,7 @@ export default Plugin.define({
   id: "local.git-autocommit",
   async setup(ctx) {
     const sessions = new Map()
+    const pending = new Map()
     const controller = new AbortController()
     let queue = Promise.resolve()
     let stopped = false
@@ -120,10 +121,12 @@ export default Plugin.define({
     const idle = (sessionID, kind) => {
       const current = sessions.get(sessionID)
       if (!current?.base) return
-      const turn = { root: current.root, base: current.base }
+      const turn = { root: current.root, base: current.base, kind }
       sessions.set(sessionID, { root: current.root, base: null })
+      pending.set(sessionID, turn)
 
       setTimeout(() => {
+        if (!pending.delete(sessionID)) return
         const entries = changed(turn.base, capture(turn.root))
         if (entries.length === 0) return
         queue = queue
@@ -150,6 +153,20 @@ export default Plugin.define({
     return () => {
       stopped = true
       controller.abort()
+      // Короткоживущий сервер (opencode run) умирает раньше таймера:
+      // успеваем сохранить ход хотя бы с шаблонным сообщением.
+      for (const turn of pending.values()) {
+        try {
+          const entries = changed(turn.base, capture(turn.root))
+          if (entries.length === 0) continue
+          const text = fallback(entries.length)
+          commit(turn.root, entries, turn.kind === "succeeded" ? text : `wip: ${text}`)
+          console.error(`[git-autocommit] ${text}`)
+        } catch (error) {
+          console.error("[git-autocommit] сброс при выключении:", String(error?.stderr ?? error?.message ?? error))
+        }
+      }
+      pending.clear()
     }
   },
 })
