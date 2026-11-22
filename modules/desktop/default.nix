@@ -27,8 +27,8 @@
     powerOnBoot = true;
   };
 
-  # ---- KdeConnect: не ставится (связь с телефоном — через bluetooth,
-  # jmtpfs, scrcpy). programs.kdeconnect не включается.
+  # ---- KdeConnect: связь с телефоном по Wi-Fi (SMS, клипборд, файлы) ----
+  programs.kdeconnect.enable = true;
 
   # ---- Автозапуск и обновления ----
   # Plasma обновляет себя через packagekit; без него пользователь должен
