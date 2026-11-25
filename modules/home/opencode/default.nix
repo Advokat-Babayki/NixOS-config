@@ -162,17 +162,17 @@ in
       "${./assets/message-edit}"
     ];
     # WordCraft MCP: правка .docx командами (wordcraft-cli mcp, stdio).
-    # Корни ФС дают агенту только папку курсовой: без них сервер откажет
-    # в любом файле, а без ограничения писал бы по всей домашней папке.
+    # CLI принимает только один корень, поэтому корень — домашняя папка:
+    # так доступны и Курсовая, и Рабочий стол.
     mcp.servers.wordcraft = {
       type = "local";
       command = [
         "${wordcraft}/bin/wordcraft-cli"
         "mcp"
         "--automation-read-root"
-        "${config.home.homeDirectory}/Курсовая"
+        "${config.home.homeDirectory}"
         "--automation-write-root"
-        "${config.home.homeDirectory}/Курсовая"
+        "${config.home.homeDirectory}"
       ];
     };
     # Browse MCP: вкладки настоящего Chrome (browse mcp, stdio). Relay
