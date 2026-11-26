@@ -32,7 +32,6 @@
     ./services.nix
     ./cooller.nix
     ./amdgpu.nix
-    ./ryzenadj.nix
 
     ../../modules/desktop
     ../../modules/desktop/sddm
