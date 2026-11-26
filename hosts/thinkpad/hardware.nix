@@ -38,6 +38,12 @@
     "/dev/disk/by-uuid/2043fc2a-bcd1-4e68-91e7-91dafdd8c823";
   # sda3 не расшифровывается: пароль не спрашивается, раздел не монтируется.
   boot.initrd.kernelModules = [ "btrfs" "dm_crypt" ];
+
+  # ntsync — примитивы синхронизации Windows в ядре. Proton 11 сам
+  # проверяет /dev/ntsync и переключается на них вместо fsync
+  # (в wineserver есть строки "/dev/ntsync" и PROTON_NO_NTSYNC),
+  # это меньше syscall-ов в CPU-bound играх.
+  boot.kernelModules = [ "ntsync" ];
   # Ставим root=/ на маппер, а не на UUID контейнера.
   #
   # amd_pstate=active здесь НЕ указываем — параметр бесполезен на этом CPU.
