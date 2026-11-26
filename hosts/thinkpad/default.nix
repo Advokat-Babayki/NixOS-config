@@ -31,6 +31,7 @@
     ./packages.nix
     ./services.nix
     ./cooller.nix
+    ./amdgpu.nix
 
     ../../modules/desktop
     ../../modules/desktop/sddm
