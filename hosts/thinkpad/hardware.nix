@@ -77,6 +77,14 @@
     "nmi_watchdog=0"
   ];
 
+  # ---- Обход бага amdgpu + KWin Wayland ----
+  # В сессиях с Helldivers 2 в журнале было 365 и 693 ошибки
+  # "atomic commit failed" (в сессиях без игры — 0 и 1), после чего экран
+  # темнел и система зависала. KWIN_DRM_NO_AMS=1 переключает KWin на
+  # legacy-вывод без atomic modesetting (KWin: src/backends/drm/drm_gpu.cpp),
+  # это официальный обходной путь KWin для проблем с драйвером amdgpu.
+  environment.sessionVariables.KWIN_DRM_NO_AMS = "1";
+
   # ---- Файловые системы (1:1 с рабочим /etc/fstab) ----
   #
   # ВАЖНО: у "/" НЕТ опции subvol. Ядро отвергает пустое значение с ошибкой
