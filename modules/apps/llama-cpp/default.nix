@@ -6,9 +6,9 @@
 #   Qwen3-8B-Q4_K_M.gguf        — smart (~1 ток/с), 4.7 GiB
 #   Qwen3-4B-Q3_K_M.gguf        — balanced Q3 (~1.5 ток/с), 2.0 GiB
 #
-# llama-server слушает на 127.0.0.1:8082 (внутренний); --jinja включает
-# tool calls для pi. Прокси на 127.0.0.1:8080 вырезает tools для OpenCode:
-# его JSON-схемы llama.cpp не принимает.
+# llama-server слушает на 127.0.0.1:8082 (внутренний). Tool calls для pi
+# идут через jinja-шаблон модели. Прокси на 127.0.0.1:8080 вырезает tools
+# для OpenCode: его JSON-схемы llama.cpp не принимает.
 # Переключение модели: `local-llm fast|balanced|smart|q3-balanced|stop|status|bench`
 # В OpenCode: провайдер "Local llama.cpp" → одна модель "Local LLM (auto)" на 127.0.0.1:8080/v1.
 # В pi: провайдер llama-local → та же "Local LLM (auto)", но на 127.0.0.1:8082/v1 и с tools.
@@ -121,7 +121,7 @@ let
         echo "Запускаю ''${label} на ''${HOST}:''${PROXY_PORT}/v1 (llama на ''${LLAMA_PORT})..."
         # stdin из /dev/null — иначе сервер умирает при закрытии терминала
         # --timeout 3600: дефолтные 600 с сбрасывали запрос, пока слот занят долгим префиллом.
-        # --jinja: tool calls по шаблону модели — нужен pi, который ходит напрямую на 8082.
+        # --jinja: tool calls по шаблону модели (в этой сборке включён по умолчанию) — нужен pi на 8082.
         # --alias local-llm: id модели в /v1/models совпадает с конфигами opencode и pi.
         nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --timeout 3600 --jinja --alias local-llm < /dev/null >>"''${LOG_FILE}" 2>&1 &
         local pid=''$!
