@@ -118,7 +118,8 @@ let
 
         echo "Запускаю ''${label} на ''${HOST}:''${PROXY_PORT}/v1 (llama на ''${LLAMA_PORT})..."
         # stdin из /dev/null — иначе сервер умирает при закрытии терминала
-        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto < /dev/null >>"''${LOG_FILE}" 2>&1 &
+        # --timeout 3600: дефолтные 600 с сбрасывали запрос, пока слот занят долгим префиллом.
+        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --timeout 3600 < /dev/null >>"''${LOG_FILE}" 2>&1 &
         local pid=''$!
         echo "''${pid}" >"''${LLAMA_PID_FILE}"
 
@@ -196,6 +197,24 @@ let
         fi
     }
 
+    # Одна строка о текущем префилле (чтении промпта моделью) из лога llama.
+    # После старта генерации новые строки prompt processing не появляются — процент замирает.
+    progress_server() {
+        local line
+        line=$("${pkgs.gnugrep}/bin/grep" 'prompt processing' "''${LOG_FILE}" 2>/dev/null | tail -1)
+        if [[ -z "''${line}" ]]; then
+            echo "Префилл ещё не начинался."
+            return 0
+        fi
+        printf '%s\n' "''${line}" | ${pkgs.gawk}/bin/awk '{
+            if (match($0, /n_tokens = *[0-9]+/)) { n = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", n) }
+            if (match($0, /progress = *[0-9.]+/)) { p = substr($0, RSTART, RLENGTH); sub(/.*= */, "", p) }
+            if (match($0, /[0-9.]+ tokens per second/)) { s = substr($0, RSTART, RLENGTH); sub(/ .*/, "", s) }
+            if (p > 0 && n > 0) printf "префилл %d%% (%d/%d токенов), %s ток/с\n", p * 100, n, n / p, s
+            else printf "префилл: %s\n", $0
+        }'
+    }
+
     bench_model() {
         local model_path="''${1:-}"
         if [[ -z "''${model_path}" ]]; then
@@ -224,6 +243,9 @@ let
         status)
             status_server
             ;;
+        progress)
+            progress_server
+            ;;
         bench)
             bench_model "''${2:-}"
             ;;
@@ -238,11 +260,13 @@ let
   q3-balanced  Запустить Qwen3-4B-Q3_K_M (q3 balanced, 2.0 GiB, ~1.5 ток/с)
   stop         Остановить сервер
   status       Показать статус
+  progress     Показать префилл текущего запроса
   bench        Замерить скорость (опционально: путь к модели)
 
 Примеры:
   local-llm fast
   local-llm smart
+  watch -n2 local-llm progress
   local-llm bench ~/models/Qwen2.5-1.5B-Q4_K_M.gguf
 EOF
             exit 1
