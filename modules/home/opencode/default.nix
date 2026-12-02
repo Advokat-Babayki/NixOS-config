@@ -229,7 +229,9 @@ in
           "local-llm" = {
             name = "Local LLM (auto)";
             capabilities = { tools = false; input = [ "text" ]; output = [ "text" ]; };
-            limit = { context = 8192; output = 8192; };
+            # 32768 — ctx llama-server; 8192 не вмещал системный промпт opencode (~6.6k), и авто-компакция
+            # срабатывала на первом же сообщении (потолок 7373 после 10% резерва).
+            limit = { context = 32768; output = 8192; };
           };
         };
       };

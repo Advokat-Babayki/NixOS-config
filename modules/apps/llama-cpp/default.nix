@@ -118,7 +118,7 @@ let
 
         echo "Запускаю ''${label} на ''${HOST}:''${PROXY_PORT}/v1 (llama на ''${LLAMA_PORT})..."
         # stdin из /dev/null — иначе сервер умирает при закрытии терминала
-        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 8192 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto < /dev/null >>"''${LOG_FILE}" 2>&1 &
+        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto < /dev/null >>"''${LOG_FILE}" 2>&1 &
         local pid=''$!
         echo "''${pid}" >"''${LLAMA_PID_FILE}"
 
