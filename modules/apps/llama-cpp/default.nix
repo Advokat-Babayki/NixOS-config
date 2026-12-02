@@ -1,15 +1,17 @@
 # llama.cpp: локальные LLM через llama-server (OpenAI-совместимый API).
 #
 # Модели лежат в ~/models/:
-#   Qwen2.5-1.5B-Q4_K_M.gguf    — fast (~5 ток/с), для OpenCode (1.1 GiB)
+#   Qwen2.5-1.5B-Q4_K_M.gguf    — fast (~5 ток/с), для OpenCode и pi (1.1 GiB)
 #   Qwen3-4B-Q4_K_M.gguf        — balanced (~2 ток/с), 2.4 GiB
 #   Qwen3-8B-Q4_K_M.gguf        — smart (~1 ток/с), 4.7 GiB
 #   Qwen3-4B-Q3_K_M.gguf        — balanced Q3 (~1.5 ток/с), 2.0 GiB
 #
-# llama-server слушает на 127.0.0.1:8082 (внутренний).
-# Прокси на 127.0.0.1:8080 убирает tools из запросов (llama.cpp не поддерживает function calling).
+# llama-server слушает на 127.0.0.1:8082 (внутренний); --jinja включает
+# tool calls для pi. Прокси на 127.0.0.1:8080 вырезает tools для OpenCode:
+# его JSON-схемы llama.cpp не принимает.
 # Переключение модели: `local-llm fast|balanced|smart|q3-balanced|stop|status|bench`
 # В OpenCode: провайдер "Local llama.cpp" → одна модель "Local LLM (auto)" на 127.0.0.1:8080/v1.
+# В pi: провайдер llama-local → та же "Local LLM (auto)", но на 127.0.0.1:8082/v1 и с tools.
 #
 # ⚠️ ОГРАНИЧЕНИЕ ЖЕЛЕЗА: Ryzen 7 3700U (4C/8T mobile) — макс. 5-6 ток/с на 1.5B модели.
 # 40+ ток/с невозможны без дискретного GPU. Для скорости — используй веб-провайдеры.
@@ -119,7 +121,9 @@ let
         echo "Запускаю ''${label} на ''${HOST}:''${PROXY_PORT}/v1 (llama на ''${LLAMA_PORT})..."
         # stdin из /dev/null — иначе сервер умирает при закрытии терминала
         # --timeout 3600: дефолтные 600 с сбрасывали запрос, пока слот занят долгим префиллом.
-        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --timeout 3600 < /dev/null >>"''${LOG_FILE}" 2>&1 &
+        # --jinja: tool calls по шаблону модели — нужен pi, который ходит напрямую на 8082.
+        # --alias local-llm: id модели в /v1/models совпадает с конфигами opencode и pi.
+        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --timeout 3600 --jinja --alias local-llm < /dev/null >>"''${LOG_FILE}" 2>&1 &
         local pid=''$!
         echo "''${pid}" >"''${LLAMA_PID_FILE}"
 
@@ -198,12 +202,14 @@ let
     }
 
     # Одна строка о текущем префилле (чтении промпта моделью) из лога llama.
+    # Строки ищем только после последнего старта сервера: лог дописывается, а не чистится.
     # После старта генерации новые строки prompt processing не появляются — процент замирает.
     progress_server() {
-        local line
-        line=$("${pkgs.gnugrep}/bin/grep" 'prompt processing' "''${LOG_FILE}" 2>/dev/null | tail -1)
+        local line start
+        start=$("${pkgs.gnugrep}/bin/grep" -n 'server is listening' "''${LOG_FILE}" 2>/dev/null | tail -1 | cut -d: -f1)
+        line=$(tail -n +"''${start:-1}" "''${LOG_FILE}" 2>/dev/null | "${pkgs.gnugrep}/bin/grep" 'prompt processing' | tail -1)
         if [[ -z "''${line}" ]]; then
-            echo "Префилл ещё не начинался."
+            echo "Активного префилла нет."
             return 0
         fi
         printf '%s\n' "''${line}" | ${pkgs.gawk}/bin/awk '{
