@@ -224,13 +224,14 @@ in
         settings = {
           baseURL = "http://127.0.0.1:8080/v1";
           apiKey = "local";
-          # Обработка 6k-промпта на CPU идёт ~10 мин (8B — дольше);
-          # дефолтный headerTimeout (5 мин) обрывает соединение до первого байта.
+          # Первый префилл 6k-промпта через Vega 10 идёт ~2 мин (замер: 55-64 ток/с);
+          # дефолтный headerTimeout (5 мин) оставлен с запасом на холодный старт 9B.
           headerTimeout = 1800000;
         };
         models = {
           # Единый универсальный эндпоинт — модель подставляется сервером (та, что сейчас загружена)
-          # tools = false — llama.cpp не поддерживает function calling, без этого OpenCode валится с "Pattern must start with '^' and end with '$'"
+          # tools = false: llama-server tool calls умеет (проверено --jinja на Qwen3),
+          # но локальный OpenCode с промптом ~6.6k здесь не основной сценарий — агент в pi.
           "local-llm" = {
             name = "Local LLM (auto)";
             capabilities = { tools = false; input = [ "text" ]; output = [ "text" ]; };

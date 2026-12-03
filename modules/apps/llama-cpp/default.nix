@@ -1,86 +1,24 @@
 # llama.cpp: локальные LLM через llama-server (OpenAI-совместимый API).
 #
-# Модели лежат в ~/models/:
-#   Qwen2.5-1.5B-Q4_K_M.gguf    — fast (~5 ток/с), для OpenCode и pi (1.1 GiB)
-#   Qwen3-4B-Q4_K_M.gguf        — balanced (~2 ток/с), 2.4 GiB
-#   Qwen3-8B-Q4_K_M.gguf        — smart (~1 ток/с), 4.7 GiB
-#   Qwen3-4B-Q3_K_M.gguf        — balanced Q3 (~1.5 ток/с), 2.0 GiB
+# Модели в ~/models/:
+#   Qwen3.5-0.8B-Q4_K_M.gguf  — ultra (~30 ток/с по замеру, 0.5 ГиБ)
+#   Nanbeige4.2-3B-Q4_K_M.gguf — nano (~5.3 ток/с, 2.5 ГиБ, агентские бенчи выше Qwen3.5-9B)
+#   Ornith-1.5-9B-Q4_K_M.gguf — smart (~4.5 ток/с, 5.8 ГиБ, SWE-bench Verified 70.6)
 #
-# llama-server слушает на 127.0.0.1:8082 (внутренний). Tool calls для pi
-# идут через jinja-шаблон модели. Прокси на 127.0.0.1:8080 вырезает tools
-# для OpenCode: его JSON-схемы llama.cpp не принимает.
-# Переключение модели: `local-llm fast|balanced|smart|q3-balanced|stop|status|bench`
-# В OpenCode: провайдер "Local llama.cpp" → одна модель "Local LLM (auto)" на 127.0.0.1:8080/v1.
-# В pi: провайдер llama-local → та же "Local LLM (auto)", но на 127.0.0.1:8082/v1 и с tools.
+# Сборка из unstable: в стабильном nixpkgs 26.05 llama-cpp 9190 без архитектуры
+# nanbeige; 0.6.0 её знает. Vulkan-вариант обязателен: CPU-сборка с BLAS на этой
+# машине давала 1.5 ток/с на 4B против 7.6 ток/с через Vega 10 (-ngl 99).
 #
-# ⚠️ ОГРАНИЧЕНИЕ ЖЕЛЕЗА: Ryzen 7 3700U (4C/8T mobile) — макс. 5-6 ток/с на 1.5B модели.
-# 40+ ток/с невозможны без дискретного GPU. Для скорости — используй веб-провайдеры.
+# llama-server слушает 127.0.0.1:8080 напрямую; strip-tools-proxy удалён —
+# --jinja сам разбирает tool calls по шаблону модели.
+# Переключение: `local-llm ultra|nano|smart|stop|status|progress|bench`.
 
-{ lib, pkgs, ... }:
+{ lib, pkgs, nixpkgs-unstable, ... }:
 
 let
-  llama-cpp = pkgs.llama-cpp;
+  llama-cpp = nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system}.llama-cpp-vulkan;
 
-  # llama-server слушает на 8082 (внутренний), прокси на 8080 (внешний для OpenCode)
-  llamaPort = 8082;
-  proxyPort = 8080;
-
-  # Прокси-скрипт: убирает tools из запросов к /v1/responses
-  strip-tools-proxy = pkgs.writeShellScriptBin "strip-tools-proxy" ''
-    #!${pkgs.runtimeShell}
-    # Прокси, который удаляет поле "tools" из JSON-запросов перед отправкой в llama.cpp
-    # llama.cpp не поддерживает function calling и валится на невалидных JSON-схемах инструментов
-    exec ${pkgs.nodejs}/bin/node -e '
-      const http = require("http");
-      const llamaPort = ${toString llamaPort};
-      const proxyPort = ${toString proxyPort};
-
-      const server = http.createServer((req, res) => {
-        req.setEncoding("utf8");
-        let body = "";
-        req.on("data", chunk => { body += chunk; });
-        req.on("end", () => {
-          let parsedBody;
-          try {
-            parsedBody = JSON.parse(body);
-            if (parsedBody.tools) {
-              delete parsedBody.tools;
-              body = JSON.stringify(parsedBody);
-            }
-          } catch (e) {
-            // Not JSON, pass through
-          }
-
-          const options = {
-            hostname: "127.0.0.1",
-            port: llamaPort,
-            path: req.url,
-            method: req.method,
-            headers: req.headers
-          };
-          options.headers["content-length"] = Buffer.byteLength(body);
-
-          const proxyReq = http.request(options, (proxyRes) => {
-            res.writeHead(proxyRes.statusCode, proxyRes.headers);
-            proxyRes.pipe(res);
-          });
-
-          proxyReq.on("error", (e) => {
-            console.error("Proxy error:", e);
-            if (!res.writableEnded) {
-              res.writeHead(500);
-              res.end("Proxy error");
-            }
-          });
-
-          proxyReq.write(body);
-          proxyReq.end();
-        });
-      });
-
-      server.listen(proxyPort, "127.0.0.1", () => console.log("Strip-tools proxy on 127.0.0.1:" + proxyPort + " -> llama.cpp on " + llamaPort));
-    '
-  '';
+  port = 8080;
 
   # Скрипт-переключатель моделей
   local-llm = pkgs.writeShellScriptBin "local-llm" ''
@@ -88,12 +26,10 @@ let
     set -euo pipefail
 
     MODELS_DIR="''${HOME}/models"
-    FAST_MODEL="''${MODELS_DIR}/Qwen2.5-1.5B-Q4_K_M.gguf"
-    BALANCED_MODEL="''${MODELS_DIR}/Qwen3-4B-Q4_K_M.gguf"
-    SMART_MODEL="''${MODELS_DIR}/Qwen3-8B-Q4_K_M.gguf"
-    Q3_BALANCED_MODEL="''${MODELS_DIR}/Qwen3-4B-Q3_K_M.gguf"
-    LLAMA_PORT=8082
-    PROXY_PORT=8080
+    ULTRA_MODEL="''${MODELS_DIR}/Qwen3.5-0.8B-Q4_K_M.gguf"
+    NANO_MODEL="''${MODELS_DIR}/Nanbeige4.2-3B-Q4_K_M.gguf"
+    SMART_MODEL="''${MODELS_DIR}/Ornith-1.5-9B-Q4_K_M.gguf"
+    PORT=${toString port}
     HOST="127.0.0.1"
     LLAMA_PID_FILE="/tmp/local-llm-llama.pid"
     LOG_FILE="/tmp/local-llm.log"
@@ -103,10 +39,17 @@ let
     ss_cmd="${pkgs.iproute2}/bin/ss"
     fuser_cmd="${pkgs.psmisc}/bin/fuser"
 
+    # 32k — под системный промпт OpenCode; KV в q8_0 вдвое дешевле fp16.
+    COMMON_FLAGS=(-ngl 99 --jinja --flash-attn on -c 32768
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --threads 4 --threads-batch 8 --timeout 3600)
+
     start_server() {
         local model_path="''$1"
         local label="''$2"
-        # 8B модели нужны ~2-3 мин на warmup, даём запас
+        shift 2
+        local extra=("''$@")
+        # 9B на 32k контексте грузится не мгновенно
         local timeout=180
 
         if [[ ! -f "''${model_path}" ]]; then
@@ -114,22 +57,20 @@ let
             exit 1
         fi
 
-        if [[ -f "''${LLAMA_PID_FILE}" ]] || "''${ss_cmd}" -ltn "sport = :''${LLAMA_PORT}" 2>/dev/null | grep -q ":''${LLAMA_PORT}"; then
+        if [[ -f "''${LLAMA_PID_FILE}" ]] || "''${ss_cmd}" -ltn "sport = :''${PORT}" 2>/dev/null | grep -q ":''${PORT}"; then
             stop_server >/dev/null
         fi
 
-        echo "Запускаю ''${label} на ''${HOST}:''${PROXY_PORT}/v1 (llama на ''${LLAMA_PORT})..."
+        echo "Запускаю ''${label} на ''${HOST}:''${PORT}/v1 ..."
         # stdin из /dev/null — иначе сервер умирает при закрытии терминала
-        # --timeout 3600: дефолтные 600 с сбрасывали запрос, пока слот занят долгим префиллом.
-        # --jinja: tool calls по шаблону модели (в этой сборке включён по умолчанию) — нужен pi на 8082.
-        # --alias local-llm: id модели в /v1/models совпадает с конфигами opencode и pi.
-        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${LLAMA_PORT}" --ctx-size 32768 --threads 4 --threads-batch 8 --batch-size 512 --ubatch-size 256 --flash-attn auto --timeout 3600 --jinja --alias local-llm < /dev/null >>"''${LOG_FILE}" 2>&1 &
+        nohup "''${llama_server}" -m "''${model_path}" --host "''${HOST}" --port "''${PORT}" \
+            "''${COMMON_FLAGS[@]}" "''${extra[@]}" < /dev/null >>"''${LOG_FILE}" 2>&1 &
         local pid=''$!
         echo "''${pid}" >"''${LLAMA_PID_FILE}"
 
         for i in $(seq 1 ''${timeout}); do
-            if curl -sf "http://''${HOST}:''${LLAMA_PORT}/health" >/dev/null 2>&1; then
-                echo "Готово. API: http://''${HOST}:''${PROXY_PORT}/v1"
+            if curl -sf "http://''${HOST}:''${PORT}/health" >/dev/null 2>&1; then
+                echo "Готово. API: http://''${HOST}:''${PORT}/v1"
                 echo "Лог: tail -f ''${LOG_FILE}"
                 return 0
             fi
@@ -157,59 +98,45 @@ let
     }
 
     stop_server() {
-        # Останавливаем llama-server
         if [[ -f "''${LLAMA_PID_FILE}" ]] && kill -0 "$(cat "''${LLAMA_PID_FILE}")" 2>/dev/null; then
             kill "$(cat "''${LLAMA_PID_FILE}")"
-            # Ждём, пока порт освободится
-            if wait_port_free "''${LLAMA_PORT}"; then
+            if wait_port_free "''${PORT}"; then
                 rm -f "''${LLAMA_PID_FILE}"
                 echo "Остановлен."
             else
-                echo "Предупреждение: порт ''${LLAMA_PORT} всё ещё занят после остановки." >&2
+                echo "Предупреждение: порт ''${PORT} всё ещё занят после остановки." >&2
                 rm -f "''${LLAMA_PID_FILE}"
             fi
         else
-            # На случай, если PID файл есть, но процесс мёртв — чистим и проверяем порт
             if [[ -f "''${LLAMA_PID_FILE}" ]]; then
                 rm -f "''${LLAMA_PID_FILE}"
             fi
-            if wait_port_free "''${LLAMA_PORT}"; then
+            if wait_port_free "''${PORT}"; then
                 echo "Сервер не запущен (порт свободен)."
             else
-                echo "Порт ''${LLAMA_PORT} занят, но PID файла нет. Попытка убить процесс на порту..."
-                "''${fuser_cmd}" -k "''${LLAMA_PORT}/tcp" 2>/dev/null || true
-                wait_port_free "''${LLAMA_PORT}" && echo "Порт освобождён." || echo "Не удалось освободить порт." >&2
+                echo "Порт ''${PORT} занят, но PID файла нет. Попытка убить процесс на порту..."
+                "''${fuser_cmd}" -k "''${PORT}/tcp" 2>/dev/null || true
+                wait_port_free "''${PORT}" && echo "Порт освобождён." || echo "Не удалось освободить порт." >&2
             fi
         fi
     }
 
     status_server() {
-        local running=false
         if [[ -f "''${LLAMA_PID_FILE}" ]] && kill -0 "$(cat "''${LLAMA_PID_FILE}")" 2>/dev/null; then
-            echo "llama-server: запущен (PID: $(cat "''${LLAMA_PID_FILE}"), порт ''${LLAMA_PORT})"
-            running=true
+            echo "llama-server: запущен (PID: $(cat "''${LLAMA_PID_FILE}"), порт ''${PORT})"
+            curl -sf "http://''${HOST}:''${PORT}/health" 2>/dev/null | ${pkgs.jq}/bin/jq . 2>/dev/null || echo "Health endpoint недоступен"
+            "''${ss_cmd}" -ltnp 2>/dev/null | grep ":''${PORT}" || true
         else
             echo "llama-server: остановлен"
-        fi
-        if "''${ss_cmd}" -ltn "sport = :''${PROXY_PORT}" 2>/dev/null | grep -q ":''${PROXY_PORT}"; then
-            echo "proxy: запущен (порт ''${PROXY_PORT})"
-        else
-            echo "proxy: остановлен"
-        fi
-        if [[ "''${running}" == "true" ]]; then
-            curl -sf "http://''${HOST}:''${PROXY_PORT}/health" 2>/dev/null | ${pkgs.jq}/bin/jq . 2>/dev/null || echo "Health endpoint недоступен"
         fi
     }
 
     # Одна строка о текущем префилле (чтении промпта моделью) из лога llama.
-    # Строки ищем только после последнего старта сервера: лог дописывается, а не чистится.
-    # После старта генерации новые строки prompt processing не появляются — процент замирает.
     progress_server() {
-        local line start
-        start=$("${pkgs.gnugrep}/bin/grep" -n 'server is listening' "''${LOG_FILE}" 2>/dev/null | tail -1 | cut -d: -f1)
-        line=$(tail -n +"''${start:-1}" "''${LOG_FILE}" 2>/dev/null | "${pkgs.gnugrep}/bin/grep" 'prompt processing' | tail -1)
+        local line
+        line=$("${pkgs.gnugrep}/bin/grep" 'prompt processing' "''${LOG_FILE}" 2>/dev/null | tail -1)
         if [[ -z "''${line}" ]]; then
-            echo "Активного префилла нет."
+            echo "Префилл ещё не начинался."
             return 0
         fi
         printf '%s\n' "''${line}" | ${pkgs.gawk}/bin/awk '{
@@ -224,24 +151,25 @@ let
     bench_model() {
         local model_path="''${1:-}"
         if [[ -z "''${model_path}" ]]; then
-            model_path="''${FAST_MODEL}"
+            model_path="''${SMART_MODEL}"
         fi
         echo "Бенчмарк ''${model_path} ..."
-        "''${llama_bench}" -m "''${model_path}" -t 8 -p 512 -n 128 -b 2048 -ub 512 2>&1 | grep -E "(tokens|t/s|ms|eval|gen)"
+        "''${llama_bench}" -m "''${model_path}" -ngl 99 -t 4 -p 512 -n 128 2>&1 | grep -E "(tokens|t/s|ms|eval|gen)"
     }
 
     case "''${1:-}" in
-        fast)
-            start_server "''${FAST_MODEL}" "Qwen2.5-1.5B (fast, ~5 ток/с)"
+        ultra)
+            start_server "''${ULTRA_MODEL}" "Qwen3.5-0.8B (ultra, ~30 ток/с)" \
+                --reasoning-budget 0
             ;;
-        balanced)
-            start_server "''${BALANCED_MODEL}" "Qwen3-4B (balanced, ~2 ток/с, 2.4 GiB)"
+        nano)
+            # Без thinking-блока: с бюджетом 512 на 5.3 ток/с один ход агента думает ~1.5 мин.
+            start_server "''${NANO_MODEL}" "Nanbeige4.2-3B (nano, ~5.3 ток/с)" \
+                --temp 0.6 --top-p 0.95 --top-k 20 --reasoning-budget 0
             ;;
         smart)
-            start_server "''${SMART_MODEL}" "Qwen3-8B (smart, ~1 ток/с, 4.7 GiB)"
-            ;;
-        q3-balanced)
-            start_server "''${Q3_BALANCED_MODEL}" "Qwen3-4B-Q3_K_M (q3 balanced, ~1.5 ток/с, 2.0 GiB)"
+            start_server "''${SMART_MODEL}" "Ornith-1.5-9B (smart, ~4.5 ток/с)" \
+                --temp 0.6 --top-p 0.95 --top-k 20 --reasoning-budget 1024
             ;;
         stop)
             stop_server
@@ -260,20 +188,19 @@ let
 Использование: local-llm <команда>
 
 Команды:
-  fast         Запустить Qwen2.5-1.5B (fast, 1.1 GiB, ~5 ток/с)
-  balanced     Запустить Qwen3-4B (balanced, 2.4 GiB, ~2 ток/с)
-  smart        Запустить Qwen3-8B (smart, 4.7 GiB, ~1 ток/с)
-  q3-balanced  Запустить Qwen3-4B-Q3_K_M (q3 balanced, 2.0 GiB, ~1.5 ток/с)
+  ultra        Qwen3.5-0.8B (0.5 ГиБ, ~30 ток/с) — быстрый чат
+  nano         Nanbeige4.2-3B (2.5 ГиБ, ~5.3 ток/с) — рабочий агент
+  smart        Ornith-1.5-9B (5.8 ГиБ, ~4.5 ток/с) — максимум качества
   stop         Остановить сервер
   status       Показать статус
   progress     Показать префилл текущего запроса
   bench        Замерить скорость (опционально: путь к модели)
 
 Примеры:
-  local-llm fast
+  local-llm nano
   local-llm smart
   watch -n2 local-llm progress
-  local-llm bench ~/models/Qwen2.5-1.5B-Q4_K_M.gguf
+  local-llm bench ~/models/Ornith-1.5-9B-Q4_K_M.gguf
 EOF
             exit 1
             ;;
@@ -281,25 +208,9 @@ EOF
   '';
 in
 {
-  # Пакет llama-cpp + скрипт переключения в окружении пользователя
+  # Пакет llama-cpp + скрипт переключения в окружении пользователя.
+  # Прокси больше не нужен: tool calls разбирает сам llama-server через --jinja.
   home-manager.users.advokat_babayki = {
-    home.packages = [ llama-cpp local-llm strip-tools-proxy ];
-
-    # Прокси живёт постоянно и не зависит от модели: модель на 8082 поднимает local-llm.
-    # Модельные user-сервисы не нужны — local-llm сам управляет единственным сервером на 8082.
-    systemd.user.services.llama-proxy = {
-      Unit = {
-        Description = "Strip-tools proxy for llama.cpp (port 8080 -> 8082)";
-        After = [ "network.target" ];
-      };
-      Service = {
-        ExecStart = "${strip-tools-proxy}/bin/strip-tools-proxy";
-        StandardInput = "null";
-        Restart = "always";
-        RestartSec = 5;
-        MemoryMax = "512M";
-      };
-      Install.WantedBy = [ "default.target" ];
-    };
+    home.packages = [ llama-cpp local-llm ];
   };
 }

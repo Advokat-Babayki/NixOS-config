@@ -22,7 +22,7 @@
 | git, vim, kitty, alacritty (HM) | `modules/home/{git,vim,kitty,alacritty}.nix` |
 | opencode v2 (пин сборки + скрипт подтяжки + конфиг + плагины) | `modules/home/opencode/` |
 | FreeDeepseekAPI (пин сборки + патчи + user-юнит) | `modules/apps/free-deepseek-api/` |
-| llama.cpp (локальный сервер + прокси + local-llm) | `modules/apps/llama-cpp/default.nix` |
+| llama.cpp (локальный сервер + local-llm) | `modules/apps/llama-cpp/default.nix` |
 | syncthing (системный пакет + user-юнит) | `modules/apps/syncthing.nix` |
 | Speech Note (ручной flatpak) | `modules/home/speech-note.nix` |
 | Учётка, группы | `modules/home/account.nix` |
