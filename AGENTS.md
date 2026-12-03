@@ -24,10 +24,9 @@
 | FreeDeepseekAPI (пин сборки + патчи + user-юнит) | `modules/apps/free-deepseek-api/` |
 | llama.cpp (локальный сервер + local-llm) | `modules/apps/llama-cpp/default.nix` |
 | syncthing (системный пакет + user-юнит) | `modules/apps/syncthing.nix` |
-| Speech Note (ручной flatpak) | `modules/home/speech-note.nix` |
 | Учётка, группы | `modules/home/account.nix` |
 | openssh-клиент (сервер выключен, пакет через corePackages) | `programs.ssh` (модуль nixpkgs) |
-| tailscale, docker, avahi, fstrim, ananicy-cpp, flatpak, journald | `hosts/thinkpad/services.nix` |
+| tailscale, docker, avahi, fstrim, ananicy-cpp, journald | `hosts/thinkpad/services.nix` |
 | Вентилятор (`cooller` + `thinkpad_acpi`) | `hosts/thinkpad/cooller.nix` |
 | tuned, upower | `hosts/thinkpad/tuned.nix` |
 | zram, earlyoom, sysctl | `modules/memory.nix` |

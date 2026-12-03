@@ -2,5 +2,6 @@
 Color=0,0,0
 
 [Greeter][Wallpaper][org.kde.image][General]
-Image=file:///home/advokat_babayki/NAS/Zatviel/dot-hands.jpg
-PreviewImage=file:///home/advokat_babayki/NAS/Zatviel/dot-hands.jpg
+Image=file:///home/advokat_babayki/.local/share/plasma/wallpapers/dot-hands.jpg
+PreviewImage=file:///home/advokat_babayki/.local/share/plasma/wallpapers/dot-hands.jpg
+SlidePaths=/nix/store/5xd0gi229ywl9ixc26fjqskyx6vrm745-breeze-6.6.6/share/wallpapers/,/run/current-system/sw/share/wallpapers/

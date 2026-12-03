@@ -1,15 +1,15 @@
-# Plasma 6: оформление рабочего стола, перенесённое с CachyOS.
+# Plasma 6: сохранённое оформление и поведение рабочего стола.
 # Модуль пользовательский (Home Manager), импортируется из home/user.nix.
 #
-# Конфиги Plasma из assets/kde/ копируются в ~/.config ОДИН РАЗ, при первом
-# входе: Plasma пишет в эти файлы постоянно, и симлинк в /nix/store (как у
+# Конфиги Plasma из assets/kde/ копируются в ~/.config только при отсутствии:
+# Plasma пишет в эти файлы постоянно, и симлинк в /nix/store (как у
 # xdg.configFile) запись бы уронил. Дальше ~/.config принадлежит
 # пользователю, rebuild настройки не затирает.
 #
-# Темы Plasma только читает, поэтому они ставятся декларативно через
+# Темы и обои Plasma только читает, поэтому они ставятся декларативно через
 # home.file — симлинк тут не мешает.
 #
-# Вернуть настройки CachyOS: удалить ~/.config/kde* и ~/.config/plasma-*.
+# Вернуть сохранённые настройки: удалить ~/.config/kde* и ~/.config/plasma-*.
 
 {
   lib,
@@ -97,15 +97,18 @@ in
   home.file.".local/share/plasma/desktoptheme/Se7enAeroStyle".source = "${se7enAeroStyle}/share/plasma/desktoptheme/Se7enAeroStyle";
   home.file.".local/share/plasma/look-and-feel/Se7enAero".source = "${se7enAeroGlobal}/share/plasma/look-and-feel/Se7enAero";
 
+  # ---- Обои рабочего стола и экрана блокировки ----
+  # Тот же файл использует SDDM. Домашняя копия не зависит от монтирования NAS.
+  home.file.".local/share/plasma/wallpapers/dot-hands.jpg".source = ../sddm/assets/dot-hands.jpg;
+
   # ---- Конфиги Plasma: разовая установка ----
   # Копируются только те файлы, которых ещё нет в ~/.config. Поэтому:
-  #   * при первом входе на новой системе Plasma получает вид CachyOS;
+  #   * на чистом профиле Plasma получает сохранённый вид;
   #   * дальше ~/.config принадлежит пользователю и Plasma — rebuild
   #     ничего не затирает, настройки живут своей жизнью;
   #   * если файл случайно удалить, он вернётся из репозитория.
   #
-  # Флаг apply-once можно отключить удалением маркера, а вернуть
-  # исходные настройки — удалением самих файлов и пересборкой.
+  # Вернуть исходные настройки можно удалением файлов и пересборкой.
   home.activation.installPlasmaConfigs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     target="$HOME/.config"
     mkdir -p "$target"
@@ -118,51 +121,9 @@ in
       fi
     done
     if [ "$copied" -gt 0 ]; then
-      echo "Установлено конфигов Plasma с CachyOS: $copied (остальные не тронуты)."
+      echo "Установлено сохранённых конфигов Plasma: $copied (остальные не тронуты)."
     else
       echo "Конфиги Plasma уже на месте, ничего не изменено."
     fi
-  '';
-
-  # ---- Время показа уведомлений ----
-  # В отличие от остальных настроек Plasma, эта навязывается при каждой
-  # сборке: уведомления не должны висеть на экране, пока не нажат крестик.
-  #
-  # Ключ живёт не в plasmashellrc, а в plasmanotifyrc — отдельный файл
-  # сервера уведомлений Plasma 6 (в Plasma 5 он был частью plasmashellrc).
-  #
-  # ГРАБЛИ: единица — секунды, но Plasma держит нижний предел около 5 с
-  # (проверено: при popupDuration=1 уведомление живёт дольше 3 с, но
-  # исчезает к 6-й секунде). Поэтому фактическое время будет 5 с, а не
-  # 1. Ровно в одну секунду уходят только уведомления, где таймаут
-  # задаёт сам клиент, — например, голосовой ввод (modules/home/
-  # speech-note.nix, там стоит --expire-time=1000).
-  # Путь задаём явно: у скрипта активации Home Manager в PATH есть минимум,
-  # и kwriteconfig6 в нём не найдётся — вызов кончился бы "command not found"
-  # и уронил home-manager.service. Через getExe', потому что у пакета kconfig
-  # нет meta.mainProgram и обычный getExe догадался бы до несуществующего
-  # бинарника "kconfig".
-  home.activation.plasmaNotificationTimeout = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
-      --group General --key popupDuration 1
-  '';
-
-  # ---- Уведомление портала о «удалённом сеансе» ----
-  # KDE на каждый восстановленный сеанс RemoteDesktop показывает попап
-  # «Удалённо управляемый сеанс начат» (xdg-desktop-portal-kde,
-  # событие remotedesktopstarted). Hex использует этот портал для вставки
-  # текста на Wayland, поэтому попап вылезал после каждой диктовки.
-  # Гасим попапы и историю только у этого сервиса: screencast-ошибки
-  # портала тоже пропадут, других событий у него нет.
-  #
-  # ГРАБЛИ (проверено): plasmashell не перечитывает plasmanotifyrc на ходу —
-  # запись через kwriteconfig6 --notify при живом демоне попап не убирает.
-  # Настройка вступает в силу после перезапуска plasmashell, то есть при
-  # следующем входе в сессию.
-  home.activation.plasmaPortalNotifications = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
-      --group Services --group xdg-desktop-portal-kde --key ShowPopups --type bool false
-    ${lib.getExe' pkgs.kdePackages.kconfig "kwriteconfig6"} --file "$HOME/.config/plasmanotifyrc" \
-      --group Services --group xdg-desktop-portal-kde --key ShowInHistory --type bool false
   '';
 }

@@ -1,4 +1,17 @@
+[Applications][org.qbittorrent.qBittorrent]
+Seen=true
+
+[Applications][org.telegram.desktop]
+Seen=true
+
 [DoNotDisturb]
 WhenFullscreen=false
 WhenScreenSharing=false
 WhenScreensMirrored=false
+
+[General]
+popupDuration=1
+
+[Services][xdg-desktop-portal-kde]
+ShowInHistory=false
+ShowPopups=false
