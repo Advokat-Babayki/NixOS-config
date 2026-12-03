@@ -25,6 +25,8 @@
     ./fonts.nix
     # Оформление и поведение Plasma, перенесённые с CachyOS.
     ../desktop/plasma
+    # Вторая сессия Niri: оболочка и конфиги.
+    ./niri.nix
   ];
 
   home.username = "advokat_babayki";

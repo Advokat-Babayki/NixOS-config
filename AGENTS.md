@@ -35,6 +35,7 @@
 | PipeWire, rtkit | `modules/audio.nix` |
 | Шрифты | `modules/fonts.nix` |
 | Plasma (HM), SDDM-тема, desktop-база | `modules/desktop/plasma/`, `modules/desktop/sddm/`, `modules/desktop/default.nix` |
+| Niri (вторая сессия, оболочка) | `modules/desktop/niri/default.nix` (система) + `modules/home/niri.nix` (HM) |
 | AMD-графика, firmware | `modules/hardware/` |
 | Ядро (`pkgs.linuxPackages_latest` из 26.05) | `hosts/thinkpad/kernel.nix` |
 | Параметры ядра (митигации включены, `mitigations=off` убран) | `hosts/thinkpad/hardware.nix` |
