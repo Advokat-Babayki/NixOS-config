@@ -40,7 +40,7 @@
           home-manager.nixosModules.home-manager
           {
             home-manager.sharedModules = [ hex.homeManagerModules.hex ];
-            home-manager.extraSpecialArgs = { inherit hexPackage; };
+            home-manager.extraSpecialArgs = { inherit hexPackage nixpkgs-unstable; };
           }
         ];
         specialArgs = { inherit nixpkgs-unstable; };
