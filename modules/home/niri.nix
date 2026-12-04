@@ -54,6 +54,21 @@ in
         // natural-scroll не включаем: в KDE (kcminputrc) он не задан.
         touchpad {
             tap
+            // В kcminputrc у тачпада ScrollFactor=0.75.
+            scroll-factor 0.75
+        }
+
+        // KDE: PointerAccelerationProfile=1, в libinput это flat (без
+        // адаптивного ускорения). Niri по умолчанию ставит adaptive.
+        mouse {
+            accel-profile "flat"
+            accel-speed 0.0
+        }
+
+        // KDE: у трекпоинта профиль 2 — adaptive, скорость 0.0.
+        trackpoint {
+            accel-profile "adaptive"
+            accel-speed 0.0
         }
     }
 
@@ -141,6 +156,10 @@ in
         Mod+Return repeat=false { spawn "kitty"; }
         Ctrl+Alt+T repeat=false { spawn "kitty"; }
         Mod+D repeat=false { spawn "fuzzel"; }
+
+        // Закрыть окно: KDE-привычка Meta+Q и общий Alt+F4.
+        Mod+Q repeat=false { close-window; }
+        Alt+F4 repeat=false { close-window; }
 
         // KDE: Meta+L — блокировка.
         Mod+L repeat=false { spawn "hyprlock"; }
