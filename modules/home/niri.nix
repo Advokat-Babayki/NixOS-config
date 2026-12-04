@@ -37,6 +37,26 @@ let
     [ -n "$choice" ] || exit 0
     printf '%s' "$choice" | cliphist decode | wl-copy
   '';
+
+  # KDE показывает смену раскладки через OSD. У niri есть событие
+  # KeyboardLayoutSwitched; слушаем его и показываем сообщение в SwayOSD.
+  layoutOsd = pkgs.writeShellScript "niri-layout-osd" ''
+    set -eu
+    ${pkgs.niri}/bin/niri msg --json event-stream | while IFS= read -r event; do
+      case "$event" in
+        *'"KeyboardLayoutSwitched"'*)
+          name=$(${pkgs.niri}/bin/niri msg --json keyboard-layouts | ${pkgs.jq}/bin/jq -r '.names[.current_idx] // empty') || continue
+          case "$name" in
+            "English (US)") message="Английский (США)" ;;
+            "Russian") message="Русский" ;;
+            *) message="$name" ;;
+          esac
+          [ -n "$message" ] || continue
+          ${pkgs.swayosd}/bin/swayosd-client --custom-message "$message" --custom-icon input-keyboard >/dev/null 2>&1 || true
+          ;;
+      esac
+    done
+  '';
 in
 {
   xdg.configFile."niri/config.kdl".text = ''
@@ -141,6 +161,7 @@ in
     spawn-at-startup "swaybg" "-i" "${wallpaper}"
     spawn-at-startup "mako"
     spawn-at-startup "swayosd-server"
+    spawn-at-startup "${layoutOsd}"
     spawn-at-startup "swayidle" "-w" "timeout" "300" "hyprlock" "timeout" "360" "niri msg action power-off-monitors" "before-sleep" "hyprlock"
     spawn-at-startup "kdeconnect-indicator"
     spawn-at-startup "${polkitAgent}"
