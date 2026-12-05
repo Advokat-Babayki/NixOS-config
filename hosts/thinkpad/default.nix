@@ -34,7 +34,6 @@
 
     ../../modules/desktop
     ../../modules/desktop/sddm
-    ../../modules/desktop/niri
     ../../modules/hardware
     ../../modules/unstable.nix
     ../../modules/audio.nix
