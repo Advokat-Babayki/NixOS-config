@@ -18,6 +18,7 @@
 | Throne (настройки) | `modules/apps/throne/default.nix` |
 | Throne (вендорная копия unstable-модуля) | `modules/apps/throne/upstream-module.nix` |
 | Steam, GameMode, nix-ld | `modules/apps/gaming.nix` |
+| Mornye (AppImage-обёртка) | `modules/apps/mornye.nix` |
 | fish (система + shell + HM) | `modules/apps/fish.nix` |
 | git, vim, kitty, alacritty (HM) | `modules/home/{git,vim,kitty,alacritty}.nix` |
 | opencode v2 (пин сборки + скрипт подтяжки + конфиг + плагины) | `modules/home/opencode/` |

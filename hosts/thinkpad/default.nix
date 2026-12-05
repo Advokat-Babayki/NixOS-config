@@ -43,6 +43,7 @@
     ../../modules/security.nix
     ../../modules/apps/gaming.nix
     ../../modules/apps/horizon.nix
+    ../../modules/apps/mornye.nix
     ../../modules/apps/fish.nix
     ../../modules/apps/syncthing.nix
     ../../modules/apps/free-deepseek-api
