@@ -32,7 +32,12 @@ in
       inherit version src;
 
       # Бандл не несёт libepoxy, а Flutter GTK-движок линкуется с ней.
-      extraPkgs = pkgs: [ pkgs.libepoxy ];
+      # gst-plugins-good — декодеры FLAC/MP3/WAV: без них GStreamer
+      # не открывает файлы (GST_CORE_ERROR_MISSING_PLUGIN).
+      extraPkgs = pkgs: [
+        pkgs.libepoxy
+        pkgs.gst_all_1.gst-plugins-good
+      ];
 
       extraInstallCommands = ''
         install -Dm644 ${extracted}/usr/share/icons/hicolor/512x512/apps/com.zarz.mornye.png \
